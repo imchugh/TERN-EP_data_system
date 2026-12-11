@@ -1,0 +1,258 @@
+"""Import rules between the system's subsystems.
+
+Design note: "System architecture: subsystems and responsibilities"
+(Claude Doc, https://claude.ai/artifact/TSkXwiZ5nzJdJrTTzD8Tav).
+Dependencies run one way, from people and schedules down to facts:
+
+    library        fluxtools and shared helpers  -> library
+    facts          what exists, where, how       -> facts, library
+    logistics      data IO, device management    -> logistics, facts, library
+    oversight      read-only checks and reports  -> oversight, facts, library
+    orchestration  scheduling and wiring         -> everything
+    ui             interactive supervision       -> ui, orchestration, facts, library
+
+fluxcore sits outside this repo: anything may import its modules and
+utilities, but only orchestration may run processing (fluxcore's builders
+and runners, or anything under fluxcore.orchestration).
+
+Modules are mapped by their CURRENT paths, since the subsystem packages
+don't exist yet. As modules move, update SUBSYSTEMS. A module this map
+doesn't cover fails the test, so new code gets placed on purpose.
+KNOWN_EXCEPTIONS lists today's breaks, each with the step that removes it;
+an exception that no longer occurs also fails, so the list can only shrink.
+
+Every import statement counts, including those inside functions.
+"""
+
+import ast
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LOCAL_TOPS = {
+    "fluxtools",
+    "infrastructure",
+    "ops",
+    "orchestration",
+    "run",
+    "services",
+    "tasks",
+    "tools",
+    "ui",
+}
+
+# Module path prefix -> subsystem. The longest matching prefix wins.
+SUBSYSTEMS = {
+    # library: shared helpers with no subsystem of their own
+    "fluxtools": "library",
+    "infrastructure.external_io": "library",
+    # transport clients: logistics moves data with them, oversight reads with them
+    "infrastructure.logger_functions": "library",  # logger HTTP API
+    "infrastructure.rclone_transfer": "library",  # UQRDM and other remotes
+    "infrastructure.parallel_executor": "library",
+    "infrastructure.safe_ops": "library",
+    # facts: what exists, where it lives, how it is configured
+    "infrastructure.config_loader": "facts",
+    "infrastructure.credentials": "facts",
+    "infrastructure.paths": "facts",
+    "infrastructure.site_aliases": "facts",
+    "ops.devices": "facts",
+    "ops.inventory": "facts",
+    "services.metadata.instrument_registry": "facts",
+    "services.metadata.instrument_validation_cache": "facts",
+    "services.metadata.rdf_label_resolver": "facts",
+    "services.metadata.site_metadata_repository": "facts",
+    "tools.audit_instrument_names": "facts",
+    "tools.site_connections": "facts",
+    # logistics: data IO and device management
+    "infrastructure.read_cs_files": "logistics",
+    "infrastructure.tob_codec": "logistics",
+    "services.network.tob_file_processor": "logistics",
+    # oversight: read-only checks and the reports built from them
+    "infrastructure.connections": "oversight",
+    "ops.freshness": "oversight",
+    "orchestration.legacy_network_status": "oversight",
+    "services.network.connectivity": "oversight",
+    "services.network.data_monitor": "oversight",
+    "services.network.logger_monitor": "oversight",
+    "services.network.logger_monitor_by_file": "oversight",
+    "services.network.nc_monitor": "oversight",
+    "services.network.state_task_orchestrator": "oversight",
+    "tools.check_fast_data_timestamps": "oversight",
+    "tools.logger_status_report": "oversight",
+    "tools.network_gaps_report": "oversight",
+    "tools.network_health_matrix": "oversight",
+    "tools.network_state_common": "oversight",
+    # orchestration: scheduling, wiring and the TERN adapter
+    "orchestration": "orchestration",  # build_runner, site_runner, profile, RTMC
+    "run": "orchestration",
+    "services.data.profile_loader": "orchestration",  # profile: to a sibling package
+    "services.metadata.L2_config_loader": "orchestration",
+    "services.metadata.L3_config_loader": "orchestration",
+    "services.metadata.runtime_config_loader": "orchestration",
+    "services.metadata.site_registry": "orchestration",  # the processing view
+    "tasks": "orchestration",
+    "tools.draft_L3_met_series": "orchestration",  # one-off config drafting
+    "tools.draft_L3_soil_arrays": "orchestration",
+    "tools.seed_inventory": "orchestration",  # one-off inventory seeding
+    "tools.task_status_matrix": "orchestration",
+    # interactive supervision
+    "ui": "ui",
+}
+
+ALLOWED = {
+    "library": {"library"},
+    "facts": {"facts", "library"},
+    "logistics": {"logistics", "facts", "library"},
+    "oversight": {"oversight", "facts", "library"},
+    "orchestration": {
+        "library",
+        "facts",
+        "logistics",
+        "oversight",
+        "orchestration",
+        "ui",
+    },
+    "ui": {"ui", "orchestration", "facts", "library"},
+}
+
+# fluxcore names that run processing; only orchestration may import them.
+FLUXCORE_PROCESSING_PREFIXES = ("build_L", "build_dataframe", "build_dataset", "run_")
+
+# (importing module, imported module or fluxcore name) -> why, and what removes it.
+KNOWN_EXCEPTIONS = {
+    ("services.network.tob_file_processor", "services.metadata.site_registry"): (
+        "site list from the processing view; read facts instead (facts package step)"
+    ),
+    ("orchestration.legacy_network_status", "services.metadata.site_registry"): (
+        "site list and coordinates from the processing view (facts package step)"
+    ),
+    ("services.network.logger_monitor_by_file", "services.metadata.site_registry"): (
+        "site context from the processing view (facts package step)"
+    ),
+    ("services.network.state_task_orchestrator", "services.metadata.site_registry"): (
+        "site list and coordinates from the processing view (facts package step)"
+    ),
+    ("tools.audit_instrument_names", "services.metadata.site_registry"): (
+        "site configs through the processing view (facts package step)"
+    ),
+    ("services.network.data_monitor", "fluxcore:build_dataframe_from_context"): (
+        "oversight runs processing; read the L1 Zarr store instead (data_monitor step)"
+    ),
+}
+
+
+def _module_name(path: Path) -> str:
+    parts = path.relative_to(ROOT).with_suffix("").parts
+    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+
+
+def _is_module(dotted: str) -> bool:
+    p = ROOT.joinpath(*dotted.split("."))
+    return p.with_suffix(".py").exists() or (p / "__init__.py").exists()
+
+
+def subsystem(module: str) -> str | None:
+    """The subsystem of a first-party module, by longest prefix; None if unmapped."""
+    match = max(
+        (k for k in SUBSYSTEMS if module == k or module.startswith(k + ".")),
+        key=len,
+        default=None,
+    )
+    return SUBSYSTEMS[match] if match else None
+
+
+def imports(source: str) -> list[tuple[int, str]]:
+    """(line, target) per import: a first-party module, or 'fluxcore:<name>'."""
+    out = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            targets = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            if node.module == "fluxcore":
+                targets = [f"fluxcore:{a.name}" for a in node.names]
+            else:
+                # `from pkg import mod` imports the module pkg.mod
+                targets = [
+                    f"{node.module}.{a.name}"
+                    if _is_module(f"{node.module}.{a.name}")
+                    else node.module
+                    for a in node.names
+                ]
+        else:
+            continue
+        out += [(node.lineno, t) for t in targets]
+    return out
+
+
+def violations(module: str, source: str) -> list[tuple[str, str, str]]:
+    """(module, target, reason) for each import that breaks the rules."""
+    own = subsystem(module)
+    found = []
+    for _, target in imports(source):
+        if target.startswith("fluxcore"):
+            runs = target.startswith("fluxcore.orchestration") or target.split(":")[
+                -1
+            ].startswith(FLUXCORE_PROCESSING_PREFIXES)
+            if runs and own != "orchestration":
+                found.append((module, target, f"{own} runs fluxcore processing"))
+            continue
+        if target.split(".")[0] not in LOCAL_TOPS:
+            continue
+        theirs = subsystem(target)
+        if theirs and theirs not in ALLOWED[own]:
+            found.append((module, target, f"{own} imports {theirs}"))
+    return found
+
+
+def _modules() -> list[tuple[str, Path]]:
+    out = []
+    for path in sorted(ROOT.rglob("*.py")):
+        rel = path.relative_to(ROOT)
+        if rel.parts[0] not in LOCAL_TOPS and rel.stem not in LOCAL_TOPS:
+            continue
+        if path.name == "__init__.py" and not imports(path.read_text()):
+            continue  # empty package markers belong to no subsystem
+        out.append((_module_name(path), path))
+    return out
+
+
+class SubsystemBoundaryTestCase(unittest.TestCase):
+    def test_every_module_is_placed(self):
+        unplaced = [m for m, _ in _modules() if subsystem(m) is None]
+        self.assertEqual(unplaced, [], "add these to SUBSYSTEMS")
+
+    def test_imports_follow_the_dependency_rules(self):
+        found = [v for m, p in _modules() for v in violations(m, p.read_text())]
+        new = [v for v in found if (v[0], v[1]) not in KNOWN_EXCEPTIONS]
+        self.assertEqual(new, [])
+
+    def test_known_exceptions_still_occur(self):
+        found = {
+            (v[0], v[1]) for m, p in _modules() for v in violations(m, p.read_text())
+        }
+        stale = [k for k in KNOWN_EXCEPTIONS if k not in found]
+        self.assertEqual(stale, [], "fixed: remove these from KNOWN_EXCEPTIONS")
+
+    def test_the_check_catches_violations(self):
+        source = (
+            "def f():\n"
+            "    from services.metadata import site_registry\n"
+            "from fluxcore import build_L1_zarr, SiteContext\n"
+            "from infrastructure import tob_codec, paths\n"
+            "import fluxtools.file_io\n"
+        )
+        found = violations("ops.freshness", source)
+        self.assertEqual(
+            sorted(t for _, t, _ in found),
+            [
+                "fluxcore:build_L1_zarr",
+                "infrastructure.tob_codec",
+                "services.metadata.site_registry",
+            ],
+        )
+        self.assertEqual(violations("tasks.build_tasks", source), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
