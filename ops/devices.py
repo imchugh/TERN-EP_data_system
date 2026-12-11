@@ -15,7 +15,7 @@ File shape::
     <Site>:
       modem: {type, vpn_ip, subnet, web_port, routable, note}
       loggers:
-        ec: {model, serial, mac, ip, tcp_port, pakbus_addr, tables}
+        ec: {model, serial, mac, ip, tcp_port, pakbus_addr, tables, web_api, note}
         soil: {...}
 
 Replaces ``configs/vpn_ip.yml`` (VPN gateway address and web port only).
@@ -63,6 +63,10 @@ class Logger(BaseModel):
     tcp_port: int | None = None
     pakbus_addr: int | None = None
     tables: list[str] = []
+    # False for a logger with no web API of its own to reach: one behind
+    # another logger's connection point, reached only by PakBus routing.
+    # Checks that query loggers over HTTP (the freshness audit) skip it.
+    web_api: bool = True
     note: str | None = None
 
 

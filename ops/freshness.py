@@ -27,6 +27,7 @@ import io
 import json
 import logging
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -77,6 +78,10 @@ CSV_FILE = "freshness_report.csv"
 HISTORY_DIR = "freshness_history"
 
 OK, LATE, UNKNOWN = "ok", "late", "unknown"
+NOT_CHECKED = "not checked"  # deliberately skipped; counts as ok in ``worst``
+
+REMOTE_RETRY_SECONDS = 60  # wait before the one retry of the UQRDM probe
+NO_WEB_API = "no web API (reached only by PakBus routing)"
 
 
 @dataclass
@@ -103,6 +108,8 @@ class Result:
     status: dict[str, str] = field(default_factory=dict)
     lag: dict[str, str] = field(default_factory=dict)
     lag_hours: dict[str, float] = field(default_factory=dict)
+    # copies deliberately not read, and why: {"logger" | "remote": reason}
+    skipped: dict[str, str] = field(default_factory=dict)
 
     @property
     def worst(self) -> str:
@@ -400,6 +407,12 @@ def _judge(result: Result, entry: DatasetEntry, now: pd.Timestamp) -> Result:
         result.status[hop] = LATE if allowed is not None and gap > allowed else OK
 
     judge("local_age", None if local is None else now - local, max_lag)
+    remote_hop = (
+        "uqrdm_to_local" if entry.route == Route.OPERATOR_UPLOAD else "local_to_uqrdm"
+    )
+    for copy, hop in (("logger", "logger_to_local"), ("remote", remote_hop)):
+        if copy in result.skipped:
+            result.status[hop] = NOT_CHECKED
     if result.logger is not None:
         newest = pd.Timestamp(result.logger.newest) if result.logger.newest else None
         judge(
@@ -418,12 +431,7 @@ def _judge(result: Result, entry: DatasetEntry, now: pd.Timestamp) -> Result:
             gap = max(remote - local, pd.Timedelta(0))
         else:
             gap = max(local - remote, pd.Timedelta(0))
-        hop = (
-            "uqrdm_to_local"
-            if entry.route == Route.OPERATOR_UPLOAD
-            else "local_to_uqrdm"
-        )
-        judge(hop, gap, allowed)
+        judge(remote_hop, gap, allowed)
     return result
 
 
@@ -434,8 +442,15 @@ def audit_site(
     metadata: dict,
     check_logger: bool = True,
     check_remote: bool = True,
+    remote_down: str | None = None,
 ) -> list[Result]:
-    """Freshness of every audited table and dated-file dataset at one site."""
+    """Freshness of every audited table and dated-file dataset at one site.
+
+    ``remote_down``: why UQRDM can't be read this run; its hops are then
+    marked not checked, with that reason, instead of failing one by one.
+    """
+    if remote_down:
+        check_remote = False
     now = _site_now(site, metadata)
     base = paths.get_local_stream_path("raw_data", "flux_slow", site=site).parents[1]
     results, logger_tables = [], {}
@@ -491,6 +506,9 @@ def audit_site(
                             f"station {ident[0]} (serial {ident[1]}) "
                             "not in the device registry"
                         )
+                    elif not devices.root[site].loggers[name].web_api:
+                        r.logger = None
+                        r.skipped["logger"] = NO_WEB_API
                     else:
                         logger_tables.setdefault(name, []).append(
                             (ident[2], ident[0], ident[1], r)
@@ -526,6 +544,10 @@ def audit_site(
                 except Exception as exc:
                     r.remote = Copy(error=_short(exc))
             results.append(r)
+
+    if remote_down:
+        for r in results:
+            r.skipped["remote"] = remote_down
 
     for name, tables in logger_tables.items():
         found = _logger_newest(
@@ -565,14 +587,41 @@ def run_audit(
     inventory, devices = load_inventory(), load_devices()
     metadata = config_loader.load_config_file_from_name("site_metadata")
     sites = sites or inventory.sites()
+    remote_down = _remote_down() if check_remote else None
     with ThreadPoolExecutor(max_workers=workers) as pool:
         per_site = pool.map(
             lambda s: audit_site(
-                s, inventory, devices, metadata, check_logger, check_remote
+                s,
+                inventory,
+                devices,
+                metadata,
+                check_logger,
+                check_remote,
+                remote_down,
             ),
             sites,
         )
         return [r for results in per_site for r in results]
+
+
+def _remote_down(retry_seconds: float = REMOTE_RETRY_SECONDS) -> str | None:
+    """Why UQRDM can't be read right now, or None if it can.
+
+    Lists the remote's top level; on failure waits and tries once more, so a
+    blip doesn't count but an outage is reported once rather than as an
+    unknown hop on every table.
+    """
+    remote = paths.get_remote_stream_path("raw_data", "flux_slow", site="X")
+    root = remote.split(":", 1)[0] + ":"
+    for attempt in range(2):
+        try:
+            rclone_transfer.list_remote_dirs(root)
+            return None
+        except Exception as exc:
+            reason = _short(exc)
+            if attempt == 0:
+                time.sleep(retry_seconds)
+    return f"UQRDM unreachable ({reason})"
 
 
 # Output -------------------------------------------------------------------------------
@@ -617,7 +666,9 @@ HOP_LABELS = {
 
 
 def _reason(r: Result, hop: str) -> str:
-    """Why a hop's status is unknown: the error of the copy that couldn't be read."""
+    """Why a hop is unknown (the unreadable copy's error) or not checked."""
+    if r.status.get(hop) == NOT_CHECKED:
+        return r.skipped.get("logger" if hop == "logger_to_local" else "remote", "")
     if r.status.get(hop) != UNKNOWN:
         return ""
     far = {"logger_to_local": r.logger, "local_age": None}.get(hop, r.remote)
@@ -678,6 +729,22 @@ def render_report(results: list[Result]) -> str:
         f"Every table, with all hops, is in {CSV_FILE}.",
         "",
     ]
+    skipped = {}
+    for r in results:
+        for copy, reason in r.skipped.items():
+            skipped.setdefault((copy, reason), []).append(r)
+    if skipped:
+        lines += ["Not checked (not counted as unknown):", ""]
+        for (copy, reason), rs in sorted(skipped.items()):
+            what = "logger → VM" if copy == "logger" else "UQRDM"
+            sites = sorted({x.site for x in rs})
+            where = (
+                "every site"
+                if len(sites) == len({x.site for x in results})
+                else ", ".join(sites)
+            )
+            lines.append(f"- {what}, {len(rs)} tables ({where}): {reason}")
+        lines.append("")
 
     def row(r: Result) -> str | None:
         cells = []
@@ -685,7 +752,7 @@ def render_report(results: list[Result]) -> str:
             if hop not in r.status:
                 continue
             status = r.status[hop]
-            if status == OK:
+            if status in (OK, NOT_CHECKED):
                 continue
             detail = _reason(r, hop) or r.lag.get(hop, "")
             cells.append(f"{label}: **{status}** {detail}".strip())

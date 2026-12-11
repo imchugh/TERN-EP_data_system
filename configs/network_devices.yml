@@ -116,12 +116,14 @@ Boyagin:
       ip: 192.168.2.100
       tcp_port: 6785
       pakbus_addr: 5
+      web_api: false
       note: 192.168.2.100:6785 is a shared connection point (also ec, soil_s); this logger is told apart by its
         PakBus address (PakBus routing)
     soil_s:
       ip: 192.168.2.100
       tcp_port: 6785
       pakbus_addr: 6
+      web_api: false
       note: 192.168.2.100:6785 is a shared connection point (also ec, soil_n); this logger is told apart by its
         PakBus address (PakBus routing)
 Calperum:
@@ -407,18 +409,21 @@ Ridgefield:
       ip: 192.168.57.101
       tcp_port: 6785
       pakbus_addr: 11
+      web_api: false
       note: 192.168.57.101:6785 is a shared connection point (also ec, soil2, soil3); this logger is told apart
         by its PakBus address (PakBus routing)
     soil2:
       ip: 192.168.57.101
       tcp_port: 6785
       pakbus_addr: 12
+      web_api: false
       note: 192.168.57.101:6785 is a shared connection point (also ec, soil1, soil3); this logger is told apart
         by its PakBus address (PakBus routing)
     soil3:
       ip: 192.168.57.101
       tcp_port: 6785
       pakbus_addr: 13
+      web_api: false
       note: 192.168.57.101:6785 is a shared connection point (also ec, soil1, soil2); this logger is told apart
         by its PakBus address (PakBus routing)
 RobsonCreek:

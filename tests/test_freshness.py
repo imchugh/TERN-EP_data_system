@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from infrastructure.external_io import HTTPRequestError
 from ops import freshness
-from ops.freshness import LATE, OK, UNKNOWN, Copy, Result
+from ops.freshness import LATE, NOT_CHECKED, OK, UNKNOWN, Copy, Result
 from ops.inventory import DatasetEntry
 
 HEADER = (
@@ -126,6 +126,38 @@ class JudgeTestCase(unittest.TestCase):
         self.assertEqual(r.status["logger_to_local"], UNKNOWN)
         self.assertEqual(r.worst, UNKNOWN)
         self.assertIn("logger unreachable", freshness.render_report([r]))
+
+
+class NotCheckedTestCase(unittest.TestCase):
+    NOW = pd.Timestamp("2026-12-03 12:00")
+    ENTRY = DatasetEntry(route="loggernet_pull", max_lag="2h")
+
+    def test_skipped_hops_are_not_checked_not_unknown(self):
+        r = Result("Site", "flux_slow", "Site_soil_Table1", "2h")
+        r.local = Copy(newest="2026-12-03 11:30")
+        r.skipped = {"logger": freshness.NO_WEB_API, "remote": "UQRDM unreachable (x)"}
+        r = freshness._judge(r, self.ENTRY, self.NOW)
+        self.assertEqual(r.status["logger_to_local"], NOT_CHECKED)
+        self.assertEqual(r.status["local_to_uqrdm"], NOT_CHECKED)
+        self.assertEqual(r.worst, OK)
+        report = freshness.render_report([r])
+        self.assertIn("Nothing unknown.", report)
+        self.assertIn("UQRDM, 1 tables (every site): UQRDM unreachable (x)", report)
+        self.assertIn(freshness.NO_WEB_API, freshness.render_csv([r]))
+
+    def test_remote_probe_retries_once(self):
+        err = RuntimeError("503 Service Unavailable")
+        with mock.patch.object(
+            freshness.rclone_transfer, "list_remote_dirs", side_effect=[err, ["a"]]
+        ) as listing:
+            self.assertIsNone(freshness._remote_down(retry_seconds=0))
+        self.assertEqual(listing.call_count, 2)
+        with mock.patch.object(
+            freshness.rclone_transfer, "list_remote_dirs", side_effect=err
+        ):
+            reason = freshness._remote_down(retry_seconds=0)
+        self.assertIn("UQRDM unreachable", reason)
+        self.assertIn("503", reason)
 
 
 class LoggerIdentityTestCase(unittest.TestCase):
