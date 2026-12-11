@@ -222,6 +222,17 @@ STATE_TASK_SPECS: list[dict[str, Any]] = [
 ]
 
 
+# State files written by tasks scheduled on their own (not run from here), in
+# the same envelope; compiled into the GeoJSON beside the registered tasks.
+# freshness: ops.freshness, via the audit_freshness task (daily 09:00).
+EXTERNAL_STATE: list[str] = ["freshness"]
+
+
+def state_names() -> list[str]:
+    """Every state file the aggregates compile: registered tasks, then external."""
+    return [spec["task_name"] for spec in STATE_TASK_SPECS] + EXTERNAL_STATE
+
+
 # Orchestration
 
 
@@ -314,11 +325,12 @@ def compile_geojson(
     resolvable geometry are omitted from the output.
 
     Args:
-        task_names: Ordered list of task names to include.
+        task_names: Ordered list of task names to include. Defaults to
+            ``state_names()``: the registered tasks and ``EXTERNAL_STATE``.
         state_dir: Directory containing per-task state files and output.
     """
     if task_names is None:
-        task_names = [spec["task_name"] for spec in STATE_TASK_SPECS]
+        task_names = state_names()
 
     site_results = _load_site_pivot(task_names, state_dir, "geojson_read_failed")
 
@@ -389,7 +401,7 @@ def compile_site_summary(
             configured network state path.
     """
     if task_names is None:
-        task_names = [spec["task_name"] for spec in STATE_TASK_SPECS]
+        task_names = state_names()
 
     sites = _load_site_pivot(task_names, state_dir, "site_summary_read_failed")
 

@@ -35,7 +35,7 @@ from pathlib import Path
 import pandas as pd
 
 from fluxtools import record_index
-from fluxtools.datetime_utils import get_UTC_offset
+from fluxtools.datetime_utils import get_utc_now, get_UTC_offset
 from infrastructure import config_loader, credentials, paths, rclone_transfer
 from infrastructure.external_io import HTTPRequestError
 from infrastructure.logger_functions import LoggerClient
@@ -113,9 +113,14 @@ class Result:
 
     @property
     def worst(self) -> str:
-        """The worst hop status: late > unknown > ok."""
-        values = set(self.status.values())
-        return LATE if LATE in values else UNKNOWN if UNKNOWN in values else OK
+        """The worst hop status: late > unknown > ok (not checked counts as ok)."""
+        return _worst(self.status.values())
+
+
+def _worst(statuses) -> str:
+    """The worst of some statuses: late > unknown > ok (not checked = ok)."""
+    values = set(statuses)
+    return LATE if LATE in values else UNKNOWN if UNKNOWN in values else OK
 
 
 # Newest record in a copy -------------------------------------------------------------
@@ -635,7 +640,13 @@ def state_dir() -> Path:
 def write_state(
     results: list[Result], directory: Path | None = None, keep_history: bool = False
 ) -> Path:
-    """Write the results as JSON (the state the status GeoJSON will read).
+    """Write the results as JSON, the state the status GeoJSON reads.
+
+    The network state folder's standard envelope, keyed by site::
+
+        {"updated_at": "<ISO-8601 UTC>",
+         "sites": {"<site>": {"worst": ..., "counts": {"ok": n, ...},
+                              "tables": [<one result per table>, ...]}}}
 
     With ``keep_history``, also keep a dated copy in ``freshness_history/``
     (one per day; a later run the same day replaces it), so a run of days can
@@ -643,10 +654,16 @@ def write_state(
     """
     directory = directory or state_dir()
     now = dt.datetime.now()
-    payload = {
-        "generated": now.isoformat(timespec="seconds"),
-        "results": [asdict(r) | {"worst": r.worst} for r in results],
-    }
+    sites: dict[str, dict] = {}
+    for r in results:
+        site = sites.setdefault(r.site, {"worst": OK, "counts": {}, "tables": []})
+        table = asdict(r) | {"worst": r.worst}
+        del table["site"]
+        site["tables"].append(table)
+        site["counts"][r.worst] = site["counts"].get(r.worst, 0) + 1
+    for site in sites.values():
+        site["worst"] = _worst(t["worst"] for t in site["tables"])
+    payload = {"updated_at": get_utc_now(as_iso=True), "sites": sites}
     text = json.dumps(payload, indent=1)
     path = directory / STATE_FILE
     path.write_text(text)

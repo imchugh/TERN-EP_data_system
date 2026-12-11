@@ -244,7 +244,13 @@ class StateFileTestCase(unittest.TestCase):
             history = list((Path(tmp) / freshness.HISTORY_DIR).glob("freshness_*.json"))
             self.assertEqual(len(history), 1)
             self.assertEqual(history[0].read_text(), path.read_text())
-            self.assertEqual(json.loads(path.read_text())["results"][0]["worst"], OK)
+            state = json.loads(path.read_text())
+            self.assertIn("updated_at", state)
+            site = state["sites"]["Site"]
+            self.assertEqual(site["worst"], OK)
+            self.assertEqual(site["counts"], {OK: 1})
+            self.assertEqual(site["tables"][0]["name"], "Site_EC_flux")
+            self.assertNotIn("site", site["tables"][0])
 
 
 class AuditFieldTestCase(unittest.TestCase):

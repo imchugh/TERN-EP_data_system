@@ -32,14 +32,18 @@ def audit_freshness() -> None:
     Writes the state file (network state folder: freshness.json, plus a dated
     copy in freshness_history/), the report of late and unknown hops
     (/mnt/Network/Documents/freshness_report.md) and every table as a CSV
-    (freshness_report.csv, beside it). Information only.
+    (freshness_report.csv, beside it), then recompiles the status GeoJSON
+    (network_state.json) from the state files so it carries the new audit.
+    Information only.
     """
     from pathlib import Path
 
     from ops import freshness
+    from services.network.state_task_orchestrator import compile_geojson
 
     results = freshness.run_audit()
     freshness.write_state(results, keep_history=True)
+    compile_geojson()
     documents = Path("/mnt/Network/Documents")
     (documents / freshness.REPORT_FILE).write_text(freshness.render_report(results))
     (documents / freshness.CSV_FILE).write_text(freshness.render_csv(results))
