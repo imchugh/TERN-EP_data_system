@@ -16,8 +16,11 @@ repo's ``configs/``. This package is the code that reads them:
 - ``credentials``: logins and keys (the secrets file outside every repo)
 - ``config_loader``: loads a ``configs/`` file by name
 - ``site_aliases``: the temporary WombatStateForest directory alias
-- ``site_metadata_repository``, ``rdf_label_resolver``: TERN's SPARQL
-  endpoint, which ``configs/site_metadata.yml`` caches
-- ``instrument_registry``, ``instrument_validation_cache``: TERN's RDF
-  instrument vocabulary
+- ``db_cache``: the local caches of TERN's database facts (site metadata,
+  instrument vocabulary) and their refresh, the only code that queries the
+  databases (through ``site_metadata_repository`` and
+  ``rdf_label_resolver``)
+- ``instrument_registry``: instrument lookups over the cached vocabulary
+- ``instrument_validation_cache``: which L1 configs have passed instrument
+  validation
 """

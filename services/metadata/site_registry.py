@@ -47,7 +47,7 @@ class SiteRegistry:
 
         Args:
             metadata_loader: callable returning site-name-keyed SiteMetadata.
-                Defaults to `yml_loader`; pass `rdf_loader` for live RDF data.
+                Defaults to `yml_loader`, the local cache (``facts.db_cache``).
         """
         self._metadata_loader = (
             metadata_loader if metadata_loader is not None else yml_loader
@@ -156,18 +156,3 @@ def yml_loader() -> dict[str, SiteMetadata]:
     ``metadata_loader`` when constructing a SiteRegistry.
     """
     return sites.load_site_metadata_cache()
-
-
-def rdf_loader() -> dict[str, SiteMetadata]:
-    """Load site metadata from the TERN RDF/SPARQL endpoint.
-
-    Covers all TERN sites (broader than the pipeline). Pass it as
-    ``metadata_loader`` when constructing a SiteRegistry if live RDF
-    data is preferred over the local YML snapshot.
-    """
-    from facts.site_metadata_repository import (
-        get_flux_tower_fields_from_rdf,
-    )
-
-    loaded = get_flux_tower_fields_from_rdf()
-    return {key: SiteMetadata(data=value) for key, value in loaded.items()}

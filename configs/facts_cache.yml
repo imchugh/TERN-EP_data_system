@@ -1,0 +1,5 @@
+# Written by python -m tools.refresh_facts_cache. Do not edit.
+instrument_vocab:
+  file: instrument_vocab.json
+  source: TERN controlled vocabularies, SPARQL (tern_vocabs_core)
+  refreshed_at: '2026-12-14T22:50:59.814321+00:00'

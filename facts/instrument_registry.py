@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""TERN instrument-vocabulary lookups, alias mapping, and name corrections."""
+"""TERN instrument-vocabulary lookups, alias mapping, and name corrections.
+
+The vocabulary is read from its local cache (``facts.db_cache``), never
+queried live; refresh it with ``python -m tools.refresh_facts_cache``.
+"""
 
 import functools
 import logging
@@ -7,7 +11,7 @@ import logging
 from rapidfuzz import fuzz, process
 
 from facts import config_loader
-from facts.site_metadata_repository import get_instrument_vocab
+from facts.db_cache import load_instrument_vocab
 
 logger = logging.getLogger(__name__)
 
@@ -18,36 +22,31 @@ def _normalize_key(label: str) -> str:
 
 
 @functools.lru_cache(maxsize=1)
-def get_raw_vocab() -> list[dict]:
-    """Return the raw SPARQL bindings (fetched once per process)."""
-    return get_instrument_vocab()
+def get_vocab() -> list[dict]:
+    """Return the cached vocabulary, one dict per concept (read once per process)."""
+    return load_instrument_vocab()
 
 
 @functools.lru_cache(maxsize=1)
 def _get_vocab_registry() -> dict[str, list[str]]:
     """Build the raw TERN vocab registry keyed by vocab category label.
 
-    The SPARQL query uses skos:broader+ (transitive), producing one row per
-    (concept x ancestor). We identify the direct-parent row by checking
-    broader_chain == broader, then exclude category nodes (any URI that itself
-    appears as a broader reference) so only leaf instruments are listed.
+    Each concept is listed under the labels of its direct parents. Category
+    nodes (any URI that is itself a parent) and top concepts are excluded,
+    so only leaf instruments are listed.
     """
-    data = get_raw_vocab()
+    concepts = get_vocab()
 
     # Any URI used as a broader reference is a category node, not a leaf instrument
-    parent_uris = {entry["broader"] for entry in data if entry.get("broader")}
+    parent_uris = {uri for c in concepts for uri in c["broader"]}
 
     registry: dict[str, set[str]] = {}
-    for entry in data:
-        if entry.get("is_top_concept") == "true":
+    for c in concepts:
+        if c["top"] or c["uri"] in parent_uris:
             continue
-        if entry["uri"] in parent_uris:
-            continue
-        if entry.get("broader_chain") != entry.get("broader"):
-            continue
-        cat = entry.get("broader_chain_label")
-        if cat:
-            registry.setdefault(_normalize_key(cat), set()).add(entry["label"])
+        for cat in c["broader_label"]:
+            if cat:
+                registry.setdefault(_normalize_key(cat), set()).add(c["label"])
 
     return {k: sorted(v) for k, v in sorted(registry.items())}
 
@@ -91,9 +90,7 @@ def _get_pending_instruments() -> dict[str, str]:
 @functools.lru_cache(maxsize=1)
 def _get_label_uris() -> dict[str, str]:
     """Return the vocab label → URI map."""
-    uri_label = {
-        e["uri"]: e["label"] for e in get_raw_vocab() if e.get("uri") and e.get("label")
-    }
+    uri_label = {c["uri"]: c["label"] for c in get_vocab() if c["label"]}
     return {label: uri for uri, label in uri_label.items()}
 
 

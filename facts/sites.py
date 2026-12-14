@@ -5,8 +5,8 @@ Two site populations:
 - **pipeline sites**, the sites with an L1 site config. They are what
   processing runs over, and what the status reports cover today.
 - **metadata sites**, every site in the site metadata cache
-  (``configs/site_metadata.yml``, refreshed from TERN's SPARQL endpoint),
-  closed sites included.
+  (``configs/site_metadata.yml``, refreshed by hand from TERN's SPARQL
+  endpoint; ``facts.db_cache``). The refresh keeps current sites only.
 
 ``services.metadata.site_registry.SiteRegistry`` is orchestration's
 processing view over the pipeline sites (runtime configs and contexts). It

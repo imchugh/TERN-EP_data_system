@@ -74,6 +74,7 @@ SUBSYSTEMS = {
     "facts": "facts",
     **{old: "facts" for old in MOVED},  # aliases of moved modules
     "tools.audit_instrument_names": "facts",
+    "tools.refresh_facts_cache": "facts",
     "tools.site_connections": "facts",
     # logistics: data IO and device management
     "infrastructure.read_cs_files": "logistics",
