@@ -17,6 +17,7 @@ RDF_SITE_ALIASES = {
     "Longreach Mitchell Grass Rangeland": "Longreach",
     "Nimmo High Plains": "Nimmo",
     "Samford Ecological Research Facility": "Samford",
+    "Samford Ecological Research Facility 2": "Samford",
     "Silver Plain": "SilverPlains",
     "Tumbarumba 2": "Tumbarumba",
     "Wellington Research Station Flux Tower": "Wellington",

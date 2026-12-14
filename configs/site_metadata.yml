@@ -165,7 +165,7 @@ Dookie1:
   longitude: '145.723814'
   elevation: '140.0'
   time_step: '30.0'
-  freq_hz: '20'
+  freq_hz: '20.0'
   canopy_height: '1.0'
   soil: Sodosol
   tower_height: '3.0'
@@ -182,7 +182,7 @@ Dookie2:
   longitude: '145.723792'
   elevation: '140.0'
   time_step: '30.0'
-  freq_hz: '20'
+  freq_hz: '20.0'
   canopy_height: '1.0'
   soil: Sodosol
   tower_height: '3.0'
@@ -199,7 +199,7 @@ Dookie3:
   longitude: '145.7233'
   elevation: '140.0'
   time_step: '30.0'
-  freq_hz: '20'
+  freq_hz: '20.0'
   soil: Sodosol
   tower_height: '3.0'
   vegetation: Crop
@@ -253,8 +253,8 @@ FrenchIsland:
   latitude: '-38.3879'
   longitude: '145.2783'
   elevation: '1.0'
-  time_step: '30'
-  freq_hz: '10'
+  time_step: '30.0'
+  freq_hz: '10.0'
   site_name: FrenchIsland
   dsa_label: French Island Flux Station
   time_zone: Australia/Melbourne
@@ -411,7 +411,7 @@ Ridgefield:
   longitude: '116.9668'
   elevation: '330.0'
   time_step: '30.0'
-  freq_hz: '20'
+  freq_hz: '20.0'
   canopy_height: '1.0'
   soil: Lateritic gravels and colluvial sands
   tower_height: '5.0'
@@ -438,19 +438,19 @@ RobsonCreek:
   time_zone: Australia/Brisbane
   UTC_offset: 10.0
 Samford:
-  id: https://w3id.org/tern/resources/c15e9a28-28c4-463f-b164-44b39112d76c
+  id: https://w3id.org/tern/resources/a71b2250-05de-4e12-9b98-ed395f68fc02
   fluxnet_id: AU-Sam
-  date_commissioned: '2010-06-01'
-  latitude: '-27.3888'
-  longitude: '152.8725'
-  elevation: '69.406'
+  date_commissioned: '2021-07-15'
+  latitude: '-27.38769'
+  longitude: '152.8726'
+  elevation: '71.0'
   time_step: '30.0'
   freq_hz: '10.0'
   canopy_height: '0.5'
-  tower_height: '2.0'
+  tower_height: '3.75'
   vegetation: pasture
   site_name: Samford
-  dsa_label: Samford Ecological Research Facility Flux Station
+  dsa_label: Samford Ecological Research Facility Flux Station 2
   time_zone: Australia/Brisbane
   UTC_offset: 10.0
 ScottFarm:
@@ -471,7 +471,7 @@ SilverPlains:
   longitude: '147.0875'
   elevation: '860.0'
   time_step: '30.0'
-  freq_hz: '20'
+  freq_hz: '20.0'
   canopy_height: '0.1'
   soil: Organosol
   tower_height: '2.5'
@@ -589,7 +589,7 @@ Wedgetail:
   longitude: '147.0794444'
   elevation: '870.0'
   time_step: '30.0'
-  freq_hz: '20'
+  freq_hz: '20.0'
   canopy_height: '0.1'
   soil: Organosol
   tower_height: '2.5'
@@ -676,24 +676,14 @@ YarramundiControl:
   latitude: '-33.613469'
   longitude: '150.734864'
   elevation: '30.0'
-  time_step: '30'
-  freq_hz: '10'
+  time_step: '30.0'
+  freq_hz: '10.0'
   canopy_height: '0.5'
   tower_height: '2.0'
   vegetation: pasture, unirrigated
   site_name: YarramundiControl
   dsa_label: Yarramundi Control Flux Station
   time_zone: Australia/Sydney
-  UTC_offset: 10.0
-YarramundiControlTEST:
-  id: https://w3id.org/tern/resources/304f1968-1a8a-4acb-a8ab-283a9bea93380
-  fluxnet_id: AU-Ya1
-  date_commissioned: '2025-12-02'
-  latitude: '-34.613468'
-  longitude: '151.734863'
-  site_name: YarramundiControlTEST
-  dsa_label: Yarramundi Control Flux Station TEST
-  time_zone: Etc/GMT-10
   UTC_offset: 10.0
 YarramundiIrrigation:
   id: https://w3id.org/tern/resources/589c42b2-7d94-4ebc-b4c7-54b815dc1312
@@ -702,8 +692,8 @@ YarramundiIrrigation:
   latitude: '-33.620812'
   longitude: '150.763284'
   elevation: '30.0'
-  time_step: '30'
-  freq_hz: '10'
+  time_step: '30.0'
+  freq_hz: '10.0'
   canopy_height: '0.5'
   soil: Sandy, weakly developed
   tower_height: '2.0'
