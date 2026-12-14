@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from services.network import nc_monitor
+from oversight import nc_monitor
 
 
 class TestGetLatestNcFile(unittest.TestCase):

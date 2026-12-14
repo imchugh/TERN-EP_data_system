@@ -1,142 +1,18 @@
-#!/usr/bin/env python3
+"""Alias kept for one release: this module moved on 2026-12-15.
 
-"""Daily network scan state updater.
-
-Purpose:
-    - Scan all configured sites
-    - Persist ONLY operational state
-    - Track last successful connection timestamp
-    - Maintain consecutive failure counts
-
-Designed for cron/systemd timer execution.
+The old path resolves to the same module object as NEW, so patching either
+name patches both, and ``python -m`` on the old path runs the new module.
+Nothing in this repo may import the old path
+(tests/test_subsystem_boundaries.py).
 """
 
-import logging
-from copy import deepcopy
-from pathlib import Path
-from typing import Any
+import importlib
+import runpy
+import sys
 
-from facts import paths
-from facts.devices import load_devices
-from facts.inventory import load_inventory
-from fluxtools.datetime_utils import get_utc_now
-from fluxtools.file_io import read_json, write_json
-from infrastructure.connections import PortScanError, scan_tcp_port
+NEW = "oversight.connectivity"
 
-logger = logging.getLogger(__name__)
-
-# Each site's modem and loggers (configs/network_devices.yml).
-DEVICES = load_devices()
-STATE_DIR = paths.get_local_stream_path(resource="network", stream="state")
-
-DEFAULT_STATE = {"updated_at": None, "sites": {}}
-
-
-def connectivity_sites() -> list[str]:
-    """Sites to scan: those with a modem whose data TERN holds or collects."""
-    held = set(load_inventory().sites())
-    return [site for site in DEVICES.sites() if site in held]
-
-
-def load_state(path: Path) -> dict[str, Any]:
-    """Load existing network state file."""
-    if not path.exists():
-        return deepcopy(DEFAULT_STATE)
-
-    return read_json(file_path=path)
-
-
-def ensure_site_block(
-    state: dict[str, Any],
-    site_name: str,
-) -> dict[str, Any]:
-    """Ensure per-site state block exists, returning it for in-place mutation."""
-    return state.setdefault("sites", {}).setdefault(
-        site_name,
-        {
-            "last_attempt": None,
-            "last_success": None,
-            "last_latency_ms": None,
-            "consecutive_failures": 0,
-        },
-    )
-
-
-def run_site_connectivity(site: str, hardware: str = "gateway") -> dict[str, Any]:
-    """Run a connectivity check for a single site.
-
-    Intended as the per-site callable for ``run_task_for_all_sites`` in the
-    orchestrator. Returns a plain dict so results are immediately serialisable
-    and consistent with the ``{'error': ...}`` dicts emitted by the concurrent
-    runner on failure.
-
-    Args:
-        site: Site name as it appears in the device registry.
-        hardware: 'gateway' (the modem's web port) or a logger name in the
-            site's registry entry ('ec', 'soil', 'profile', ...). Defaults to
-            'gateway'.
-
-    Returns:
-        Dict with keys: reachable, port, latency_ms, error.
-
-    Raises:
-        KeyError: If the site has no modem in the device registry.
-    """
-    if hardware == "gateway":
-        modem = DEVICES.modem(site)
-        host, port = str(modem.vpn_ip), modem.web_port
-    else:
-        host, port = DEVICES.logger_endpoint(site, hardware)
-
-    try:
-        result = scan_tcp_port(host=host, port=port)
-    except PortScanError as exc:
-        return {"reachable": False, "port": port, "latency_ms": None, "error": str(exc)}
-
-    return {
-        "reachable": True,
-        "port": port,
-        "latency_ms": result.latency_ms,
-        "error": None,
-    }
-
-
-def persist_connectivity_state(
-    results: dict[str, Any],
-    task_name: str,
-) -> None:
-    """Stateful read-modify-write persist function for connectivity scan results.
-
-    Loads the per-hardware state file (``<STATE_DIR>/<task_name>.json``),
-    merges new scan results into each site block, then writes the updated state
-    back. Matches the ``Callable[[dict, str], None]`` persist interface expected
-    by ``run_task_for_all_sites``.
-
-    Consecutive-failure counters are preserved across runs: a reachable result
-    resets the counter; any other result (unreachable or error dict) increments
-    it.
-
-    Args:
-        results: Per-site results as returned by ``run_site_connectivity``, or
-            ``{'error': <str>}`` dicts emitted by the concurrent runner for
-            sites that raised exceptions.
-        task_name: Hardware type label (e.g. ``'gateway'``, ``'ec'``). Used to
-            derive the state file path (``<STATE_DIR>/<task_name>.json``).
-    """
-    path = STATE_DIR / f"{task_name}.json"
-    state = load_state(path=path)
-    now = get_utc_now(as_iso=True)
-
-    for site_name, result in results.items():
-        site_block = ensure_site_block(state=state, site_name=site_name)
-        site_block["last_attempt"] = now
-
-        if isinstance(result, dict) and result.get("reachable"):
-            site_block["last_success"] = now
-            site_block["last_latency_ms"] = result.get("latency_ms")
-            site_block["consecutive_failures"] = 0
-        else:
-            site_block["consecutive_failures"] += 1
-
-    state["updated_at"] = now
-    write_json(file_path=path, data=state, sort_keys=True)
+if __name__ == "__main__":
+    runpy.run_module(NEW, run_name="__main__", alter_sys=True)
+else:
+    sys.modules[__name__] = importlib.import_module(NEW)

@@ -179,7 +179,7 @@ def push_L1_nc(dry_run: bool = False) -> None:
 @register
 def push_status_geojson() -> None:
     """Push the current-format network status geojson to the remote store."""
-    from services.network.state_task_orchestrator import GEOJSON_PATH
+    from oversight.state_task_orchestrator import GEOJSON_PATH
 
     rclone_transfer.transfer(
         src=GEOJSON_PATH,
@@ -192,7 +192,7 @@ def push_status_geojson() -> None:
 def push_legacy_status_geojson() -> None:
     """Push the legacy-format network_status.json.
 
-    See orchestration/legacy_network_status.py for removal notes.
+    See oversight/legacy_network_status.py for removal notes.
     """
     src = paths.get_local_stream_path("network", "status") / "network_status.json"
     rclone_transfer.transfer(

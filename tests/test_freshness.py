@@ -1,4 +1,4 @@
-"""ops/freshness.py: newest-record reading, hop judgement and logger identity."""
+"""oversight/freshness.py: newest-record reading, hop judgement and logger identity."""
 
 import unittest
 from unittest import mock
@@ -8,8 +8,8 @@ from pydantic import ValidationError
 
 from facts.inventory import DatasetEntry
 from infrastructure.external_io import HTTPRequestError
-from ops import freshness
-from ops.freshness import LATE, NOT_CHECKED, OK, UNKNOWN, Copy, Result
+from oversight import freshness
+from oversight.freshness import LATE, NOT_CHECKED, OK, UNKNOWN, Copy, Result
 
 HEADER = (
     b'"TOA5","Site_EC","CR1000X","1234","CR1000X.Std.07","CPU:x.CR1X","1","flux"\r\n'

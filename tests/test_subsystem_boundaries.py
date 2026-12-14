@@ -35,6 +35,7 @@ LOCAL_TOPS = {
     "infrastructure",
     "ops",
     "orchestration",
+    "oversight",
     "run",
     "services",
     "tasks",
@@ -46,6 +47,7 @@ LOCAL_TOPS = {
 # for one release (for copies of this repo elsewhere); nothing here may
 # import it.
 MOVED = {
+    # 2026-12-15, step 2
     "infrastructure.config_loader": "facts.config_loader",
     "infrastructure.credentials": "facts.credentials",
     "infrastructure.paths": "facts.paths",
@@ -58,10 +60,30 @@ MOVED = {
     ),
     "services.metadata.rdf_label_resolver": "facts.rdf_label_resolver",
     "services.metadata.site_metadata_repository": "facts.site_metadata_repository",
+    # 2026-12-15, step 4
+    "ops.freshness": "oversight.freshness",
+    "infrastructure.connections": "oversight.connections",
+    "orchestration.legacy_network_status": "oversight.legacy_network_status",
+    "services.network.connectivity": "oversight.connectivity",
+    "services.network.data_monitor": "oversight.data_monitor",
+    "services.network.logger_monitor": "oversight.logger_monitor",
+    "services.network.logger_monitor_by_file": "oversight.logger_monitor_by_file",
+    "services.network.nc_monitor": "oversight.nc_monitor",
+    "services.network.state_task_orchestrator": "oversight.state_task_orchestrator",
+    "tools.check_fast_data_timestamps": "oversight.check_fast_data_timestamps",
+    "tools.logger_status_report": "oversight.logger_status_report",
+    "tools.network_gaps_report": "oversight.network_gaps_report",
+    "tools.network_health_matrix": "oversight.network_health_matrix",
+    "tools.network_state_common": "oversight.network_state_common",
 }
+
+# Top-level folders with Python files that are not part of the system.
+NOT_SCANNED = {"tests"}
 
 # Module path prefix -> subsystem. The longest matching prefix wins.
 SUBSYSTEMS = {
+    # aliases of moved modules: the subsystem they moved to
+    **{old: new.split(".")[0] for old, new in MOVED.items()},
     # library: shared helpers with no subsystem of their own
     "fluxtools": "library",
     "infrastructure.external_io": "library",
@@ -72,7 +94,6 @@ SUBSYSTEMS = {
     "infrastructure.safe_ops": "library",
     # facts: what exists, where it lives, how it is configured
     "facts": "facts",
-    **{old: "facts" for old in MOVED},  # aliases of moved modules
     "tools.audit_instrument_names": "facts",
     "tools.refresh_facts_cache": "facts",
     "tools.site_connections": "facts",
@@ -81,20 +102,7 @@ SUBSYSTEMS = {
     "infrastructure.tob_codec": "logistics",
     "services.network.tob_file_processor": "logistics",
     # oversight: read-only checks and the reports built from them
-    "infrastructure.connections": "oversight",
-    "ops.freshness": "oversight",
-    "orchestration.legacy_network_status": "oversight",
-    "services.network.connectivity": "oversight",
-    "services.network.data_monitor": "oversight",
-    "services.network.logger_monitor": "oversight",
-    "services.network.logger_monitor_by_file": "oversight",
-    "services.network.nc_monitor": "oversight",
-    "services.network.state_task_orchestrator": "oversight",
-    "tools.check_fast_data_timestamps": "oversight",
-    "tools.logger_status_report": "oversight",
-    "tools.network_gaps_report": "oversight",
-    "tools.network_health_matrix": "oversight",
-    "tools.network_state_common": "oversight",
+    "oversight": "oversight",
     # orchestration: scheduling, wiring and the TERN adapter
     "orchestration": "orchestration",  # build_runner, site_runner, profile, RTMC
     "run": "orchestration",
@@ -133,11 +141,11 @@ FLUXCORE_PROCESSING_PREFIXES = ("build_L", "build_dataframe", "build_dataset", "
 
 # (importing module, imported module or fluxcore name) -> why, and what removes it.
 KNOWN_EXCEPTIONS = {
-    ("services.network.state_task_orchestrator", "services.metadata.site_registry"): (
+    ("oversight.state_task_orchestrator", "services.metadata.site_registry"): (
         "site contexts for data_monitor's tasks; read the L1 Zarr store instead "
         "(data_monitor step)"
     ),
-    ("services.network.data_monitor", "fluxcore:build_dataframe_from_context"): (
+    ("oversight.data_monitor", "fluxcore:build_dataframe_from_context"): (
         "oversight runs processing; read the L1 Zarr store instead (data_monitor step)"
     ),
 }
@@ -219,6 +227,16 @@ def _modules() -> list[tuple[str, Path]]:
 
 
 class SubsystemBoundaryTestCase(unittest.TestCase):
+    def test_every_top_level_package_is_scanned(self):
+        tops = {
+            p.relative_to(ROOT).parts[0]
+            for p in ROOT.rglob("*.py")
+            if not any(part.startswith(".") for part in p.relative_to(ROOT).parts)
+        }
+        tops = {t.removesuffix(".py") for t in tops}
+        unscanned = sorted(tops - LOCAL_TOPS - NOT_SCANNED)
+        self.assertEqual(unscanned, [], "add these to LOCAL_TOPS or NOT_SCANNED")
+
     def test_every_module_is_placed(self):
         unplaced = [m for m, _ in _modules() if subsystem(m) is None]
         self.assertEqual(unplaced, [], "add these to SUBSYSTEMS")
@@ -244,7 +262,7 @@ class SubsystemBoundaryTestCase(unittest.TestCase):
             "from facts import paths\n"
             "import fluxtools.file_io\n"
         )
-        found = violations("ops.freshness", source)
+        found = violations("oversight.freshness", source)
         self.assertEqual(
             sorted(t for _, t, _ in found),
             [

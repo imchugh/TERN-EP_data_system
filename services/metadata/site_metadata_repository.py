@@ -1,11 +1,18 @@
-"""Moved to ``facts.site_metadata_repository`` (2026-12-15). This alias goes after one release.
+"""Alias kept for one release: this module moved on 2026-12-15.
 
-The old import path resolves to the same module object, so patching either
-name patches both. Nothing in this repo may import the old path
+The old path resolves to the same module object as NEW, so patching either
+name patches both, and ``python -m`` on the old path runs the new module.
+Nothing in this repo may import the old path
 (tests/test_subsystem_boundaries.py).
 """
 
 import importlib
+import runpy
 import sys
 
-sys.modules[__name__] = importlib.import_module("facts.site_metadata_repository")
+NEW = "facts.site_metadata_repository"
+
+if __name__ == "__main__":
+    runpy.run_module(NEW, run_name="__main__", alter_sys=True)
+else:
+    sys.modules[__name__] = importlib.import_module(NEW)

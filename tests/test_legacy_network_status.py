@@ -5,9 +5,9 @@ from unittest import mock
 
 import pandas as pd
 
-from services.network.data_monitor import mask_to_default_range
+from oversight.data_monitor import mask_to_default_range
 
-PATCH = "services.network.data_monitor._range_defaults"
+PATCH = "oversight.data_monitor._range_defaults"
 
 
 class MaskToDefaultRangeTestCase(unittest.TestCase):

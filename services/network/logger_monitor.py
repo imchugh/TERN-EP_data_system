@@ -1,97 +1,18 @@
-#!/usr/bin/env python3
-"""Logger last-contact status check."""
+"""Alias kept for one release: this module moved on 2026-12-15.
 
-import logging
-from typing import Any
+The old path resolves to the same module object as NEW, so patching either
+name patches both, and ``python -m`` on the old path runs the new module.
+Nothing in this repo may import the old path
+(tests/test_subsystem_boundaries.py).
+"""
 
-from facts import credentials
-from infrastructure import logger_functions
-from infrastructure.safe_ops import safe_component
-from services.network.connectivity import DEVICES
+import importlib
+import runpy
+import sys
 
-logger = logging.getLogger(__name__)
+NEW = "oversight.logger_monitor"
 
-SUMMARY_SUBSET = ["model"]
-STATUS_SUBSET = [
-    "SerialNumber",
-    "OSVersion",
-    "ProgName",
-    "CardStatus",
-    "Battery",
-    "LithiumBattery",
-    "SkippedScan",
-    "WatchdogErrors",
-]
-NULL_RESULT: dict[str, Any] = {key: None for key in SUMMARY_SUBSET + STATUS_SUBSET} | {
-    "error": None
-}
-
-
-def get_logger_status(
-    ip_addr: str, auth: logger_functions.Auth = None
-) -> dict[str, Any]:
-    """Fetch and filter status fields from a Campbell datalogger.
-
-    Calls the logger HTTP API, then extracts the ``model`` field from the
-    environment summary and the fields listed in ``STATUS_SUBSET`` from the
-    status table.
-
-    Args:
-        ip_addr: IP address of the datalogger.
-        auth: HTTP Basic ``(user, password)`` for a password-protected
-            logger. Defaults to None (no authentication).
-
-    Returns:
-        Flat dict containing ``model`` plus each field in ``STATUS_SUBSET``.
-        Does not include an ``error`` key; see ``check_logger_status`` for
-        the full uniform-shape result.
-    """
-    logger.debug("get_logger_status", extra={"ip_addr": ip_addr})
-    with logger_functions.LoggerClient(ip_addr=ip_addr, auth=auth) as client:
-        summary, status = client.get_logger_status()
-    return {key: summary[key] for key in SUMMARY_SUBSET} | {
-        key: status[key] for key in STATUS_SUBSET
-    }
-
-
-def check_logger_status(site: str) -> dict[str, Any]:
-    """Fetch datalogger status for a named pipeline site.
-
-    Resolves the site's EC logger address from the device registry and
-    delegates to ``get_logger_status``. A password-protected logger is
-    queried with its login from the ``LOGGERS`` section of the secrets file
-    (``LOGGERS: {<site>: {ec: {USERNAME: admin, PASSWORD: <UID>}}}``); sites not
-    listed there are queried without one. Network and API errors are caught and
-    returned as a ``NULL_RESULT`` with the ``error`` key populated, so the
-    output shape is always identical regardless of reachability. This allows
-    the downstream aggregator to merge state files without needing per-task
-    schema knowledge.
-
-    Configuration errors (unknown site) are not caught and will propagate,
-    since those indicate an operator mistake rather than a runtime failure.
-
-    Args:
-        site: Site name as it appears in the device registry.
-
-    Returns:
-        Dict containing ``model``, each field in ``STATUS_SUBSET``, and
-        ``error`` (``None`` on success, error string on failure).
-
-    Raises:
-        KeyError: If ``site`` has no modem in the device registry.
-    """
-    ip_addr, _ = DEVICES.logger_endpoint(site, "ec")
-    auth = credentials.get_logger_login(site, "ec")
-    logger.info(
-        "check_logger_status",
-        extra={"site": site, "ip_addr": ip_addr, "authenticated": auth is not None},
-    )
-
-    return safe_component(
-        lambda: get_logger_status(ip_addr=ip_addr, auth=auth) | {"error": None},
-        logger=logger,
-        component="logger_status_failed",
-        fallback=NULL_RESULT,
-        include_error=True,
-        log_extra={"site": site, "ip_addr": ip_addr},
-    )
+if __name__ == "__main__":
+    runpy.run_module(NEW, run_name="__main__", alter_sys=True)
+else:
+    sys.modules[__name__] = importlib.import_module(NEW)

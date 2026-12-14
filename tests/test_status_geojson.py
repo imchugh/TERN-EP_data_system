@@ -6,9 +6,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from ops import freshness
-from ops.freshness import LATE, Copy, Result
-from services.network import state_task_orchestrator as orchestrator
+from oversight import freshness
+from oversight import state_task_orchestrator as orchestrator
+from oversight.freshness import LATE, Copy, Result
 
 
 class FreshnessInGeoJSONTestCase(unittest.TestCase):

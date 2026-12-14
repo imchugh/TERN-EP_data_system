@@ -1,78 +1,18 @@
-#!/usr/bin/env python3
-"""TCP port-scan helper with typed exceptions for connectivity checks."""
+"""Alias kept for one release: this module moved on 2026-12-15.
 
-from __future__ import annotations
+The old path resolves to the same module object as NEW, so patching either
+name patches both, and ``python -m`` on the old path runs the new module.
+Nothing in this repo may import the old path
+(tests/test_subsystem_boundaries.py).
+"""
 
-import socket
-import time
-from dataclasses import dataclass
+import importlib
+import runpy
+import sys
 
+NEW = "oversight.connections"
 
-@dataclass(frozen=True)
-class PortScanResult:
-    """Result of a successful TCP port scan."""
-
-    host: str
-    port: int
-    latency_ms: int
-
-
-class PortScanError(Exception):
-    """Base exception for TCP scan failures."""
-
-
-class PortTimeoutError(PortScanError):
-    """Raised when a TCP connection attempt times out."""
-
-
-class PortConnectionError(PortScanError):
-    """Raised when a TCP connection attempt fails for non-timeout reasons."""
-
-
-def scan_tcp_port(
-    host: str,
-    port: int,
-    timeout: float = 2.0,
-) -> PortScanResult:
-    """Attempt a TCP connection to a single host/port endpoint.
-
-    Args:
-        host:
-            IP address or hostname.
-
-        port:
-            TCP port number.
-
-        timeout:
-            Socket timeout in seconds.
-
-    Returns:
-        PortScanResult containing endpoint latency information.
-
-    Raises:
-        PortTimeoutError:
-            Connection attempt exceeded timeout.
-
-        PortConnectionError:
-            Connection failed for another socket-related reason.
-    """
-    start_time = time.monotonic()
-
-    try:
-        with socket.create_connection(
-            address=(host, port),
-            timeout=timeout,
-        ):
-            latency_ms = int((time.monotonic() - start_time) * 1000)
-
-            return PortScanResult(
-                host=host,
-                port=port,
-                latency_ms=latency_ms,
-            )
-
-    except TimeoutError as exc:
-        raise PortTimeoutError(f"Connection timed out for {host}:{port}") from exc
-
-    except OSError as exc:
-        raise PortConnectionError(f"Connection failed for {host}:{port}") from exc
+if __name__ == "__main__":
+    runpy.run_module(NEW, run_name="__main__", alter_sys=True)
+else:
+    sys.modules[__name__] = importlib.import_module(NEW)

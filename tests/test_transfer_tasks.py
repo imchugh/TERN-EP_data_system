@@ -192,9 +192,7 @@ class TestPushGlobalTasks(unittest.TestCase):
     def test_push_status_geojson(self):
         mock_sto = MagicMock()
         mock_sto.GEOJSON_PATH = Path("/opt/TERN_EP/network/state/network_state.json")
-        with patch.dict(
-            sys.modules, {"services.network.state_task_orchestrator": mock_sto}
-        ):
+        with patch.dict(sys.modules, {"oversight.state_task_orchestrator": mock_sto}):
             with patch(PATCH) as mock_transfer:
                 tt.push_status_geojson()
         mock_transfer.assert_called_once_with(

@@ -3,7 +3,7 @@
 import unittest
 from unittest import mock
 
-from services.network import logger_monitor
+from oversight import logger_monitor
 
 SUMMARY = {"model": "CR1000X"}
 STATUS = {key: f"{key}_val" for key in logger_monitor.STATUS_SUBSET}

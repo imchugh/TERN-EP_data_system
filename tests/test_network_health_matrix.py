@@ -1,6 +1,6 @@
 """Tests for the pure classification/band logic in network_health_matrix.
 
-Rendering and the CLI (which imports services.network.state_task_orchestrator and
+Rendering and the CLI (which imports oversight.state_task_orchestrator and
 hits the real state directory) are exercised via manual verification, not here.
 """
 
@@ -10,7 +10,7 @@ import unittest
 from datetime import UTC, datetime
 from pathlib import Path
 
-from tools.network_health_matrix import (
+from oversight.network_health_matrix import (
     GROUPS,
     MISSING_DATA_COLUMNS,
     _build_site_markers,
@@ -22,7 +22,7 @@ from tools.network_health_matrix import (
     build_report_data,
     build_windowed_quality_group,
 )
-from tools.network_state_common import STATE_ERROR, STATE_NA, STATE_NO_DATA
+from oversight.network_state_common import STATE_ERROR, STATE_NA, STATE_NO_DATA
 
 _NOW = datetime(2026, 8, 17, 8, 0, tzinfo=UTC)
 

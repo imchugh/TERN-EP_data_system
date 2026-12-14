@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from facts.devices import DEFAULT_LOGGER_HOST, SiteDevices, load_devices
 from facts.inventory import load_inventory
-from services.network import connectivity
+from oversight import connectivity
 
 
 class DeviceRegistryTestCase(unittest.TestCase):

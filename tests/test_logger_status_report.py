@@ -1,6 +1,6 @@
 """Tests for the pure state-loading logic in logger_status_report.
 
-Rendering and the CLI (which imports services.network.state_task_orchestrator and
+Rendering and the CLI (which imports oversight.state_task_orchestrator and
 hits the real state directory) are exercised via manual verification, not here.
 """
 
@@ -9,11 +9,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.logger_status_report import (
+from oversight.logger_status_report import (
     build_logger_table,
     build_report_data,
 )
-from tools.network_state_common import STATE_ERROR, STATE_NA, STATE_NO_DATA
+from oversight.network_state_common import STATE_ERROR, STATE_NA, STATE_NO_DATA
 
 
 def _write_state(state_dir: Path, task_name: str, sites: dict) -> None:
