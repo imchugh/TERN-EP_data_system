@@ -3,13 +3,13 @@
 
 Resolves where a TERN site's own QC config file lives (the
 site_config_files_L2 stream, site_configs/operational/L2/{site_name}.yml)
-via infrastructure.paths, then delegates to the generic-core
+via facts.paths, then delegates to the generic-core
 load_qc_config.
 """
 
 from fluxcore import SiteQCConfig, load_qc_config
 
-from infrastructure import paths
+from facts import paths
 
 
 def load_site_qc_config(site_name: str) -> SiteQCConfig:

@@ -22,10 +22,10 @@ import pandas as pd
 from fluxcore import LoggerType, SiteContext, load_raw_data, load_raw_header
 from fluxcore.infrastructure import datetime_utils
 
+from facts import paths
 from fluxtools import data_diagnostics, toa5_writer
 from fluxtools.file_io import get_most_recent_file, write_json
 from fluxtools.toa5_writer import TOA5_INFO_FIELDS
-from infrastructure import paths
 from infrastructure.parallel_executor import run_concurrent_ordered
 from infrastructure.safe_ops import safe_component
 from services.metadata.site_registry import SiteRegistry

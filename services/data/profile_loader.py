@@ -17,7 +17,7 @@ import xarray as xr
 from fluxcore import load_raw_data, profile_storage
 from fluxcore.infrastructure import file_io
 
-from infrastructure import paths
+from facts import paths
 
 
 def _stack_to_series(df: pd.DataFrame, name: str) -> pd.Series:

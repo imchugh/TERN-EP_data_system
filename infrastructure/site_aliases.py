@@ -1,6 +1,11 @@
-"""Site-name aliases shared by the processing and operations sides."""
+"""Moved to ``facts.site_aliases`` (2026-12-15). This alias goes after one release.
 
-# Temporary alias map: config-file/directory name -> site metadata key.
-# WombatStateForest keeps its legacy directory name until the directory is
-# renamed; remove this entry once that migration is done.
-SITE_ALIASES = {"WombatStateForest": "WombatForest"}
+The old import path resolves to the same module object, so patching either
+name patches both. Nothing in this repo may import the old path
+(tests/test_subsystem_boundaries.py).
+"""
+
+import importlib
+import sys
+
+sys.modules[__name__] = importlib.import_module("facts.site_aliases")

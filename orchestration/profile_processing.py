@@ -10,7 +10,7 @@ import xarray as xr
 from fluxcore import build_canonical_quantity_registry, profile_storage
 from fluxcore.infrastructure import file_io
 
-from infrastructure import paths
+from facts import paths
 from services.data import profile_loader
 
 

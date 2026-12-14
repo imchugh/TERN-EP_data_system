@@ -7,7 +7,7 @@ fluxcore.services.metadata.L1_config_builder):
       (via instrument_registry)
     - instrument URI resolution against the TERN RDF vocab
     - resolving where the site's raw input files live, via
-      infrastructure.paths / configs/paths.yml
+      facts.paths / configs/paths.yml
     - delegating structural validation and object assembly to
       L1_config_builder
 
@@ -26,8 +26,7 @@ from fluxcore import (
     validate_L1_config_structure,
 )
 
-from infrastructure import paths
-from services.metadata import instrument_registry, instrument_validation_cache
+from facts import instrument_registry, instrument_validation_cache, paths
 
 
 def _validate_instrument_names(
@@ -102,7 +101,7 @@ def load_runtime_config(file_path: Path) -> SiteRuntimeConfig:
            (skipped, per content hash, when a prior clean pass is cached —
            see instrument_validation_cache)
         3. Path resolution        — site's raw-data and patch directories,
-           via infrastructure.paths / configs/paths.yml
+           via facts.paths / configs/paths.yml
         4. Build                  — delegated to L1_config_builder
 
     Args:

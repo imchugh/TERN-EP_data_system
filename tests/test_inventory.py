@@ -7,8 +7,8 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from infrastructure import config_loader, paths
-from ops.inventory import DatasetEntry, load_inventory
+from facts import config_loader, paths
+from facts.inventory import DatasetEntry, load_inventory
 from services.metadata.site_registry import SITE_ALIASES
 from tasks.transfer_tasks import REMOTE_COLLECTED_SITES
 

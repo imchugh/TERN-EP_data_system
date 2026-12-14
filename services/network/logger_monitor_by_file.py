@@ -12,15 +12,15 @@ breaks for a site and a direct API check is needed to diagnose it.
 
 import csv
 import logging
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
-from fluxcore import SiteContext
 from fluxcore.infrastructure import file_io
 
+from facts import paths, sites
 from fluxtools.datetime_utils import get_local_datetime_now, get_tz_aware_datetime
 from infrastructure.safe_ops import safe_component
-from services.metadata.site_registry import SiteRegistry
 from services.network.logger_monitor import STATUS_SUBSET, SUMMARY_SUBSET
 
 logger = logging.getLogger(__name__)
@@ -48,14 +48,14 @@ NULL_RESULT: dict[str, Any] = {
     key: None for key in SUMMARY_SUBSET + STATUS_SUBSET + _EXTRA_FIELDS
 } | {"error": None}
 
-SITE_REGISTRY = SiteRegistry()
 
-
-def get_logger_status(context: SiteContext) -> dict[str, Any]:
+def get_logger_status(site: str, input_data_path: Path, tz_name: str) -> dict[str, Any]:
     """Parse the latest row of a site's locally mirrored logger status file.
 
     Args:
-        context: Combined site runtime config and metadata.
+        site: Site name; the file is ``<site>_EC_Status.dat``.
+        input_data_path: The site's raw slow-data folder, where the file lands.
+        tz_name: The site's time zone (the logger keeps local standard time).
 
     Returns:
         Flat dict containing ``model``, each field in ``STATUS_SUBSET``,
@@ -67,8 +67,7 @@ def get_logger_status(context: SiteContext) -> dict[str, Any]:
         FileNotFoundError: If no status file exists yet for the site.
         ValueError: If the status file has no data rows.
     """
-    site = context.runtime_config.site_name
-    file_path = context.runtime_config.input_data_path / f"{site}_EC_{FILE_SUFFIX}"
+    file_path = input_data_path / f"{site}_EC_{FILE_SUFFIX}"
 
     if not file_path.exists():
         raise FileNotFoundError(
@@ -88,7 +87,6 @@ def get_logger_status(context: SiteContext) -> dict[str, Any]:
     # always take the most recent rather than assuming a single row.
     last = df.iloc[-1]
 
-    tz_name = context.metadata.time_zone
     last_status_naive = pd.to_datetime(
         last["TIMESTAMP"], format=TS_FORMAT
     ).to_pydatetime()
@@ -112,7 +110,7 @@ def get_logger_status(context: SiteContext) -> dict[str, Any]:
 def check_logger_status(site: str) -> dict[str, Any]:
     """Fetch datalogger status for a named pipeline site, via its status file.
 
-    Resolves the site's runtime context and delegates to
+    Resolves the site's raw-data folder and time zone from facts and delegates to
     ``get_logger_status``. File and parse errors are caught and returned as
     a ``NULL_RESULT`` with the ``error`` key populated, so the output shape
     is always identical regardless of whether a status file has arrived —
@@ -125,17 +123,20 @@ def check_logger_status(site: str) -> dict[str, Any]:
     judging freshness itself.
 
     Args:
-        site: Site name as registered in the pipeline site registry.
+        site: Site name (its L1 site-config name).
 
     Returns:
         Dict containing ``model``, each field in ``STATUS_SUBSET``,
         ``last_status_time``, ``minutes_since_last_status``, and ``error``
         (``None`` on success, error string on failure).
     """
-    context = SITE_REGISTRY.get_context(site=site)
+    input_data_path = paths.get_local_stream_path(
+        resource="raw_data", stream="flux_slow", site=site
+    )
+    tz_name = sites.site_metadata(site).time_zone
 
     return safe_component(
-        lambda: get_logger_status(context=context) | {"error": None},
+        lambda: get_logger_status(site, input_data_path, tz_name) | {"error": None},
         logger=logger,
         component="logger_status_by_file_failed",
         fallback=NULL_RESULT,

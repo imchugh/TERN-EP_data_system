@@ -1,6 +1,7 @@
 """Transfer tasks: rclone and SFTP data movement."""
 
-from infrastructure import paths, rclone_transfer
+from facts import paths
+from infrastructure import rclone_transfer
 from services.metadata.site_registry import SiteRegistry
 from tasks.registry import register
 

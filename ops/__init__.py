@@ -1,5 +1,5 @@
-"""TERN network operations: the dataset inventory and (later) the sync audit.
+"""Transitional: holds only the freshness audit, which moves to oversight.
 
-Never imports processing code (``orchestration``, fluxcore builders,
-runtime-config loading); see the sync-audit design note.
+The inventory and device registry moved to ``facts`` (2026-12-15); the old
+``ops.inventory`` and ``ops.devices`` paths are aliases for one release.
 """

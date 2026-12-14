@@ -26,7 +26,7 @@ from pathlib import Path
 # Ensure project root is on path when run as a script
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from infrastructure import paths
+from facts import paths
 
 _SEP = "─" * 64
 _RESULT_MESSAGE = "task_site_result"
@@ -105,7 +105,9 @@ def _traceback_tail(exception_text: str, max_lines: int = _TRACEBACK_TAIL_LINES)
     if len(lines) <= max_lines:
         return exception_text.rstrip("\n")
     dropped = len(lines) - max_lines
-    return f"... ({dropped} earlier line(s) omitted) ...\n" + "\n".join(lines[-max_lines:])
+    return f"... ({dropped} earlier line(s) omitted) ...\n" + "\n".join(
+        lines[-max_lines:]
+    )
 
 
 def _latest_record(records: list[dict]) -> dict | None:

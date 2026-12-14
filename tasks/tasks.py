@@ -15,7 +15,7 @@ import pandas as pd
 import tasks.build_tasks  # noqa: F401
 import tasks.monitor_tasks  # noqa: F401
 import tasks.transfer_tasks  # noqa: F401
-from infrastructure import config_loader, paths
+from facts import config_loader, paths
 from services.metadata.site_registry import SiteRegistry
 from tasks.logger_config import configure_logger_json
 from tasks.registry import GLOBAL_TASKS, SITE_TASKS

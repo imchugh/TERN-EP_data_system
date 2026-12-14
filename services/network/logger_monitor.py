@@ -4,7 +4,8 @@
 import logging
 from typing import Any
 
-from infrastructure import credentials, logger_functions
+from facts import credentials
+from infrastructure import logger_functions
 from infrastructure.safe_ops import safe_component
 from services.network.connectivity import DEVICES
 

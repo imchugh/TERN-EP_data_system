@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Authoritative entry point for pipeline site metadata.
+"""Orchestration's processing view of the pipeline sites.
 
-A site is considered part of the pipeline if and only if a site-level
-runtime configuration YML file exists. The repository
-(site_metadata_repository) is broader — it covers all TERN sites
-including decommissioned and non-pipeline sites. The registry filters
-that down to the pipeline population.
+A site is part of the pipeline if and only if it has an L1 site config.
+The site list and site metadata come from ``facts.sites``, the one read path
+for site facts; this registry adds what processing needs on top of them:
+runtime configs (including legacy snapshots) and ``SiteContext`` objects.
+Code outside orchestration that needs only site names or metadata reads
+``facts.sites`` instead (tests/test_subsystem_boundaries.py).
 """
 
 import threading
@@ -14,27 +15,17 @@ from pathlib import Path
 
 from fluxcore import SiteContext, SiteMetadata, SiteRuntimeConfig
 
-from infrastructure import config_loader, paths
-from infrastructure.site_aliases import SITE_ALIASES  # noqa: F401 (re-exported)
+from facts import sites
+from facts.site_aliases import SITE_ALIASES  # noqa: F401 (re-exported)
+from facts.sites import (  # noqa: F401 (re-exported)
+    LEGACY_SITE_CONFIG_DIR,
+    SITE_CONFIG_DIR,
+)
 from services.metadata.runtime_config_loader import load_runtime_config
 
 
 class InvalidSiteError(KeyError):
     """Raised when a site is not configured in the pipeline."""
-
-
-SITE_CONFIG_DIR = paths.get_local_stream_path(
-    resource="configs", stream="site_config_files"
-)
-
-# One-off/legacy config snapshots — used to rebuild L1 output with an
-# earlier generation of instruments/variables/files for a site. Not part
-# of the operational pipeline population; a site may exist here without
-# being pipeline-configured, or vice versa.
-LEGACY_SITE_CONFIG_DIR = paths.get_local_stream_path(
-    resource="configs", stream="site_config_files_legacy"
-)
-
 
 
 class SiteRegistry:
@@ -67,11 +58,11 @@ class SiteRegistry:
 
     def names(self) -> list[str]:
         """Return all configured pipeline site names."""
-        return sorted(path.stem for path in SITE_CONFIG_DIR.glob("*.yml"))
+        return sites.pipeline_sites()
 
     def exists(self, site: str) -> bool:
         """Return True if site is configured in the pipeline."""
-        return (SITE_CONFIG_DIR / f"{site}.yml").exists()
+        return sites.is_pipeline_site(site)
 
     def require(self, site: str) -> None:
         """Raise InvalidSiteError if site is not in the pipeline."""
@@ -107,9 +98,9 @@ class SiteRegistry:
             if self._metadata_cache is None:
                 all_tern = self._metadata_loader()
                 self._metadata_cache = {
-                    site: all_tern[SITE_ALIASES.get(site, site)]
+                    site: all_tern[sites.metadata_key(site)]
                     for site in self.names()
-                    if SITE_ALIASES.get(site, site) in all_tern
+                    if sites.metadata_key(site) in all_tern
                 }
 
         return self._metadata_cache
@@ -159,13 +150,12 @@ class SiteRegistry:
 
 
 def yml_loader() -> dict[str, SiteMetadata]:
-    """Load pipeline site metadata from the local YML file.
+    """Load site metadata from the local cache (``facts.sites``).
 
     This is the standard loader for production use. Pass it as
     ``metadata_loader`` when constructing a SiteRegistry.
     """
-    loaded = config_loader.load_config_file_from_name("site_metadata")
-    return {key: SiteMetadata(data=value) for key, value in loaded.items()}
+    return sites.load_site_metadata_cache()
 
 
 def rdf_loader() -> dict[str, SiteMetadata]:
@@ -175,7 +165,7 @@ def rdf_loader() -> dict[str, SiteMetadata]:
     ``metadata_loader`` when constructing a SiteRegistry if live RDF
     data is preferred over the local YML snapshot.
     """
-    from services.metadata.site_metadata_repository import (
+    from facts.site_metadata_repository import (
         get_flux_tower_fields_from_rdf,
     )
 

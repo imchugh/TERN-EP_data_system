@@ -30,6 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL_TOPS = {
+    "facts",
     "fluxtools",
     "infrastructure",
     "ops",
@@ -39,6 +40,24 @@ LOCAL_TOPS = {
     "tasks",
     "tools",
     "ui",
+}
+
+# Old path -> new path of each moved module. The old path is an alias kept
+# for one release (for copies of this repo elsewhere); nothing here may
+# import it.
+MOVED = {
+    "infrastructure.config_loader": "facts.config_loader",
+    "infrastructure.credentials": "facts.credentials",
+    "infrastructure.paths": "facts.paths",
+    "infrastructure.site_aliases": "facts.site_aliases",
+    "ops.devices": "facts.devices",
+    "ops.inventory": "facts.inventory",
+    "services.metadata.instrument_registry": "facts.instrument_registry",
+    "services.metadata.instrument_validation_cache": (
+        "facts.instrument_validation_cache"
+    ),
+    "services.metadata.rdf_label_resolver": "facts.rdf_label_resolver",
+    "services.metadata.site_metadata_repository": "facts.site_metadata_repository",
 }
 
 # Module path prefix -> subsystem. The longest matching prefix wins.
@@ -52,16 +71,8 @@ SUBSYSTEMS = {
     "infrastructure.parallel_executor": "library",
     "infrastructure.safe_ops": "library",
     # facts: what exists, where it lives, how it is configured
-    "infrastructure.config_loader": "facts",
-    "infrastructure.credentials": "facts",
-    "infrastructure.paths": "facts",
-    "infrastructure.site_aliases": "facts",
-    "ops.devices": "facts",
-    "ops.inventory": "facts",
-    "services.metadata.instrument_registry": "facts",
-    "services.metadata.instrument_validation_cache": "facts",
-    "services.metadata.rdf_label_resolver": "facts",
-    "services.metadata.site_metadata_repository": "facts",
+    "facts": "facts",
+    **{old: "facts" for old in MOVED},  # aliases of moved modules
     "tools.audit_instrument_names": "facts",
     "tools.site_connections": "facts",
     # logistics: data IO and device management
@@ -121,20 +132,9 @@ FLUXCORE_PROCESSING_PREFIXES = ("build_L", "build_dataframe", "build_dataset", "
 
 # (importing module, imported module or fluxcore name) -> why, and what removes it.
 KNOWN_EXCEPTIONS = {
-    ("services.network.tob_file_processor", "services.metadata.site_registry"): (
-        "site list from the processing view; read facts instead (facts package step)"
-    ),
-    ("orchestration.legacy_network_status", "services.metadata.site_registry"): (
-        "site list and coordinates from the processing view (facts package step)"
-    ),
-    ("services.network.logger_monitor_by_file", "services.metadata.site_registry"): (
-        "site context from the processing view (facts package step)"
-    ),
     ("services.network.state_task_orchestrator", "services.metadata.site_registry"): (
-        "site list and coordinates from the processing view (facts package step)"
-    ),
-    ("tools.audit_instrument_names", "services.metadata.site_registry"): (
-        "site configs through the processing view (facts package step)"
+        "site contexts for data_monitor's tasks; read the L1 Zarr store instead "
+        "(data_monitor step)"
     ),
     ("services.network.data_monitor", "fluxcore:build_dataframe_from_context"): (
         "oversight runs processing; read the L1 Zarr store instead (data_monitor step)"
@@ -239,7 +239,8 @@ class SubsystemBoundaryTestCase(unittest.TestCase):
             "def f():\n"
             "    from services.metadata import site_registry\n"
             "from fluxcore import build_L1_zarr, SiteContext\n"
-            "from infrastructure import tob_codec, paths\n"
+            "from infrastructure import tob_codec\n"
+            "from facts import paths\n"
             "import fluxtools.file_io\n"
         )
         found = violations("ops.freshness", source)
@@ -252,6 +253,24 @@ class SubsystemBoundaryTestCase(unittest.TestCase):
             ],
         )
         self.assertEqual(violations("tasks.build_tasks", source), [])
+
+    def test_nothing_imports_a_moved_path(self):
+        found = [
+            (m, target)
+            for m, p in _modules()
+            for _, target in imports(p.read_text())
+            if target in MOVED
+        ]
+        self.assertEqual(found, [], "import these from their new paths (MOVED)")
+
+    def test_moved_paths_alias_their_new_modules(self):
+        import importlib
+
+        for old, new in MOVED.items():
+            with self.subTest(old=old):
+                self.assertIs(
+                    importlib.import_module(old), importlib.import_module(new)
+                )
 
 
 if __name__ == "__main__":

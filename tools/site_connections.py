@@ -14,8 +14,8 @@ tickets.
 import argparse
 import sys
 
-from infrastructure import credentials
-from ops.devices import load_devices
+from facts import credentials
+from facts.devices import load_devices
 
 
 def _line(label: str, value) -> str:

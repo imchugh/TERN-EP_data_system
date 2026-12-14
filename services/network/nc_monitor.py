@@ -10,8 +10,8 @@ from typing import Any
 import pandas as pd
 import xarray as xr
 
+from facts import paths
 from fluxtools.datetime_utils import get_local_datetime_now, get_tz_aware_datetime
-from infrastructure import paths
 from infrastructure.safe_ops import safe_component
 
 logger = logging.getLogger(__name__)

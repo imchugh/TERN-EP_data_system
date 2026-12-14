@@ -3,12 +3,12 @@
 
 Resolves where a TERN site's own L3 config file lives (the
 site_config_files_L3 stream, site_configs/operational/L3/{site_name}.yml)
-via infrastructure.paths, then delegates to the generic-core load_L3_config.
+via facts.paths, then delegates to the generic-core load_L3_config.
 """
 
 from fluxcore import L3ConfigSchema, load_L3_config
 
-from infrastructure import paths
+from facts import paths
 
 
 def load_site_L3_config(site_name: str) -> L3ConfigSchema:

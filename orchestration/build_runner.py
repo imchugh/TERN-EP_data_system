@@ -39,7 +39,7 @@ from fluxcore import (
     build_L3_zarr,
 )
 
-from infrastructure import config_loader, paths
+from facts import config_loader, paths
 from services.metadata.L2_config_loader import load_site_qc_config
 from services.metadata.L3_config_loader import load_site_L3_config
 from services.metadata.site_registry import SiteRegistry

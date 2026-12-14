@@ -17,8 +17,8 @@ import pathlib
 import xarray as xr
 from fluxcore import get_calculation, load_range_defaults, lookup_default_range
 
+from facts import config_loader
 from fluxtools import toa5_writer
-from infrastructure import config_loader
 from services.metadata.L2_config_loader import load_site_qc_config
 
 logger = logging.getLogger(__name__)

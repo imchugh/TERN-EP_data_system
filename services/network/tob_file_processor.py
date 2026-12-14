@@ -1,7 +1,7 @@
 """Site-level TOB file processing: unpack and partition fast-flux data files.
 
 TERN data movement: site-name-driven, resolving a site's raw-data landing
-directory via infrastructure.paths and its metadata via SiteRegistry. The
+directory via facts.paths and its metadata via facts.sites. The
 format work itself is generic: decoding in infrastructure/tob_codec.py,
 writing in fluxtools/toa5_writer.py.
 """
@@ -14,16 +14,12 @@ from pathlib import Path
 
 import pandas as pd
 
+from facts import paths, sites
 from fluxtools.file_io import file_sha256
 from fluxtools.toa5_writer import write_toa5
-from infrastructure import paths
 from infrastructure import tob_codec as tob
-from services.metadata.site_registry import SiteRegistry
 
 logger = logging.getLogger(__name__)
-
-SITE_REGISTRY = SiteRegistry()
-
 
 # Public API
 
@@ -56,7 +52,7 @@ def process_daily_tob_files(site: str, is_aux: bool = False) -> list[Path]:
     src_dir = paths.get_local_stream_path("raw_data", stream, site=site) / "TMP"
     out_base = src_dir.parent
 
-    site_meta = SITE_REGISTRY.get_context(site=site).metadata
+    site_meta = sites.site_metadata(site)
     time_step = int(site_meta.time_step)
     freq_hz = int(site_meta.freq_hz)
     freq_str = _freq_str(freq_hz)

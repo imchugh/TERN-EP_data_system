@@ -2,8 +2,8 @@
 
 import datetime as dt
 
+from facts import paths
 from fluxtools.file_io import list_available_files
-from infrastructure import paths
 from tasks.registry import register
 
 

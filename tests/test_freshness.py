@@ -6,10 +6,10 @@ from unittest import mock
 import pandas as pd
 from pydantic import ValidationError
 
+from facts.inventory import DatasetEntry
 from infrastructure.external_io import HTTPRequestError
 from ops import freshness
 from ops.freshness import LATE, NOT_CHECKED, OK, UNKNOWN, Copy, Result
-from ops.inventory import DatasetEntry
 
 HEADER = (
     b'"TOA5","Site_EC","CR1000X","1234","CR1000X.Std.07","CPU:x.CR1X","1","flux"\r\n'

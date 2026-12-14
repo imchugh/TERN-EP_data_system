@@ -22,11 +22,10 @@ import logging
 
 import geojson
 
+from facts import paths, sites
 from fluxtools.datetime_utils import get_local_datetime_now
 from fluxtools.file_io import write_json
-from infrastructure import paths
 from infrastructure.parallel_executor import run_concurrent_ordered
-from services.metadata.site_registry import SiteRegistry
 from services.network.data_monitor import MONITOR_VARS, mask_to_default_range
 from services.network.nc_monitor import (
     NETCDF_LOCK,
@@ -36,7 +35,6 @@ from services.network.nc_monitor import (
 
 logger = logging.getLogger(__name__)
 
-SITE_REGISTRY = SiteRegistry()
 
 # Core flux quantities the status map reports staleness for — the same set
 # the state-task monitor tracks.
@@ -48,14 +46,14 @@ def build(site_list: list[str] | None = None) -> dict:
 
     Args:
         site_list: sites to include. Defaults to every registered pipeline
-            site (``SITE_REGISTRY.names()``).
+            site (``facts.sites.pipeline_sites()``).
 
     Returns:
         Per-site status dict: ``{site: {"status": "success"}}`` or
         ``{site: {"status": "failure", "error_type": ..., "error": ...}}``.
     """
     if site_list is None:
-        site_list = SITE_REGISTRY.names()
+        site_list = sites.pipeline_sites()
 
     logger.info(
         "legacy_status_geojson_start",
@@ -105,7 +103,7 @@ def _build_site_feature(site: str) -> geojson.Feature:
         **{var: v["days_since_last_valid_record"] for var, v in status.items()},
     }
 
-    metadata = SITE_REGISTRY.get_metadata(site)
+    metadata = sites.site_metadata(site)
 
     # Coordinate order matches the old producer ([latitude, longitude],
     # not GeoJSON-spec [lon, lat]) to stay compatible with however the

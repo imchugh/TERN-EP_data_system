@@ -16,15 +16,13 @@ class FreshnessInGeoJSONTestCase(unittest.TestCase):
         late = Result("SiteA", "flux_slow", "SiteA_EC_flux", "2h")
         late.local = Copy(newest="2026-12-11 06:00")
         late.status = {"local_age": LATE}
-        registry = mock.MagicMock()
-        registry.names.return_value = ["SiteA", "SiteB"]
-        registry.get_context.return_value.metadata = {
-            "latitude": -35.0,
-            "longitude": 148.0,
-        }
+        location = {"latitude": -35.0, "longitude": 148.0}
         with (
             tempfile.TemporaryDirectory() as tmp,
-            mock.patch.object(orchestrator, "SITE_REGISTRY", registry),
+            mock.patch.object(
+                orchestrator, "pipeline_sites", return_value=["SiteA", "SiteB"]
+            ),
+            mock.patch.object(orchestrator, "site_metadata", return_value=location),
         ):
             freshness.write_state([late], Path(tmp))
             orchestrator.compile_geojson(state_dir=Path(tmp))

@@ -16,12 +16,12 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+from facts import paths
+from facts.devices import load_devices
+from facts.inventory import load_inventory
 from fluxtools.datetime_utils import get_utc_now
 from fluxtools.file_io import read_json, write_json
-from infrastructure import paths
 from infrastructure.connections import PortScanError, scan_tcp_port
-from ops.devices import load_devices
-from ops.inventory import load_inventory
 
 logger = logging.getLogger(__name__)
 

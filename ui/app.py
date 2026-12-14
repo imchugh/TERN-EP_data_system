@@ -23,15 +23,15 @@ from fluxcore import (
 from fluxcore.infrastructure.file_io import get_numbered_files, read_yml
 from nicegui import ui
 
-from fluxtools.file_io import list_available_files
-from infrastructure import paths
-from services.metadata.instrument_registry import (
+from facts import paths
+from facts.instrument_registry import (
     get_quantity_components,
     is_compound_quantity,
     list_instruments,
     list_instruments_for_quantity,
 )
-from services.metadata.site_registry import SITE_CONFIG_DIR
+from facts.sites import SITE_CONFIG_DIR
+from fluxtools.file_io import list_available_files
 from ui.components.component_config import (
     create_file_formats_editor,
     create_input_variable_table,

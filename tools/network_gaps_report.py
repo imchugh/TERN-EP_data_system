@@ -18,8 +18,9 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from infrastructure import credentials, logger_functions
-from ops.devices import DEFAULT_LOGGER_PORT, load_devices
+from facts import credentials
+from facts.devices import DEFAULT_LOGGER_PORT, load_devices
+from infrastructure import logger_functions
 
 OUT = Path("/mnt/Network/Documents/network_device_gaps.md")
 CONVENTION = {

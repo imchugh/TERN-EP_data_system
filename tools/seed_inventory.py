@@ -18,9 +18,9 @@ from pathlib import Path
 
 import yaml
 
-from infrastructure import config_loader, paths
-from ops.devices import load_devices
-from ops.inventory import DATASETS, INVENTORY_NAME, Inventory
+from facts import config_loader, paths
+from facts.devices import load_devices
+from facts.inventory import DATASETS, INVENTORY_NAME, Inventory
 from services.metadata.site_registry import SITE_ALIASES
 
 RAW = Path("/store/Raw_data")

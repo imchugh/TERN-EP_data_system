@@ -4,8 +4,8 @@ import unittest
 
 from pydantic import ValidationError
 
-from ops.devices import DEFAULT_LOGGER_HOST, SiteDevices, load_devices
-from ops.inventory import load_inventory
+from facts.devices import DEFAULT_LOGGER_HOST, SiteDevices, load_devices
+from facts.inventory import load_inventory
 from services.network import connectivity
 
 

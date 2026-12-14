@@ -34,8 +34,8 @@ from fluxcore.services.metadata.variable_name_parser import (
     parse_variable_name,
 )
 
-from infrastructure import paths
-from infrastructure.paths import homogenised_zarr_dir
+from facts import paths
+from facts.paths import homogenised_zarr_dir
 
 L3_CONFIG_DIR = paths.get_local_stream_path("configs", "site_config_files_L3")
 MERGE_ORDER = {

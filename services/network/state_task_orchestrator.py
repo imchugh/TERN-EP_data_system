@@ -53,9 +53,10 @@ from typing import Any, Literal
 
 from fluxcore import SiteContext
 
+from facts import paths
+from facts.sites import pipeline_sites, site_metadata
 from fluxtools.datetime_utils import get_utc_now
 from fluxtools.file_io import read_json, write_json
-from infrastructure import paths
 from infrastructure.parallel_executor import run_concurrent
 from infrastructure.safe_ops import safe_component
 from services.metadata.site_registry import SiteRegistry
@@ -91,6 +92,8 @@ GEOJSON_PATH = STATE_DIR / "network_state.json"
 # Shared type alias for the two-argument persist-callback contract.
 type PersistFn = Callable[[dict[str, Any], str], None]
 
+# Only the data-quality tasks need full site contexts (runtime configs). That
+# goes when data_monitor reads the L1 Zarr store instead of running fluxcore.
 SITE_REGISTRY = SiteRegistry()
 
 # Task adapters
@@ -180,7 +183,7 @@ def write_state(
 #
 # Each entry maps directly to the kwargs of run_task_for_all_sites.
 # Add one dict here to register a new state task — nothing else changes.
-# sites=None means run_task_for_all_sites uses the full pipeline registry.
+# sites=None means run_task_for_all_sites covers every pipeline site.
 # connectivity_sites() is evaluated at import time; it reads a static config
 # so this is safe for a daily cron job.
 
@@ -251,7 +254,7 @@ def run_task_for_all_sites(
         task_name: Label used as the top-level key in the returned payload and
             passed as the second argument to ``persist``.
         sites: Explicit list of site names to iterate. When ``None`` (default),
-            the pipeline registry supplies the list.
+            every pipeline site (``facts.sites.pipeline_sites()``).
         max_workers: Thread pool size passed to the executor (default 8).
         persist: Callable invoked as ``persist(results, task_name)`` after all
             sites complete. Defaults to ``write_state``, which writes a fresh
@@ -264,7 +267,7 @@ def run_task_for_all_sites(
         Dict of the form ``{task_name: {site: result_or_error, ...}}``.
     """
     if sites is None:
-        sites = SITE_REGISTRY.names()
+        sites = pipeline_sites()
 
     logger.info(
         "task_run_start",
@@ -316,8 +319,8 @@ def compile_geojson(
     """Read per-task state files and write a site-pivoted GeoJSON FeatureCollection.
 
     Reads each ``<task_name>.json`` from ``state_dir``, pivots from task-first
-    to site-first, then assembles one GeoJSON Feature per pipeline-registry site.
-    Coordinates are sourced from the site registry; task results are nested in
+    to site-first, then assembles one GeoJSON Feature per pipeline site.
+    Coordinates come from the site metadata (``facts.sites``); task results are nested in
     ``properties`` under their task name. Writes ``network_state.json`` to
     ``state_dir``.
 
@@ -335,9 +338,9 @@ def compile_geojson(
     site_results = _load_site_pivot(task_names, state_dir, "geojson_read_failed")
 
     features = []
-    for site_name in SITE_REGISTRY.names():
+    for site_name in pipeline_sites():
         try:
-            metadata = SITE_REGISTRY.get_context(site=site_name).metadata
+            metadata = site_metadata(site_name)
             lat = metadata["latitude"]
             lon = metadata["longitude"]
         except Exception as exc:

@@ -1,11 +1,11 @@
-"""Tests for infrastructure.credentials (secrets-file login lookup)."""
+"""Tests for facts.credentials (secrets-file login lookup)."""
 
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from infrastructure import credentials
+from facts import credentials
 
 SECRETS_YML = """\
 SITE_DETAILS: {USERNAME: sparql_user, PASSWORD: sparql_pw}
