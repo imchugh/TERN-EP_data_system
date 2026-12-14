@@ -51,8 +51,6 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 
-from fluxcore import SiteContext
-
 from facts import paths
 from facts.sites import pipeline_sites, site_metadata
 from fluxtools.datetime_utils import get_utc_now
@@ -82,7 +80,6 @@ from oversight.data_monitor import (
 # reference/fallback if file delivery ever breaks for a site.
 from oversight.logger_monitor_by_file import check_logger_status
 from oversight.nc_monitor import check_nc_last_record
-from services.metadata.site_registry import SiteRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -92,10 +89,6 @@ GEOJSON_PATH = STATE_DIR / "network_state.json"
 # Shared type alias for the two-argument persist-callback contract.
 type PersistFn = Callable[[dict[str, Any], str], None]
 
-# Only the data-quality tasks need full site contexts (runtime configs). That
-# goes when data_monitor reads the L1 Zarr store instead of running fluxcore.
-SITE_REGISTRY = SiteRegistry()
-
 # Task adapters
 #
 # Each adapter wraps an existing task function so that it conforms to the
@@ -103,23 +96,21 @@ SITE_REGISTRY = SiteRegistry()
 # Add one adapter here for each new task; keep adapters thin.
 
 
-def _context_task(
-    analyse: Callable[[SiteContext], dict[str, Any]],
+def _site_task(
+    analyse: Callable[[str], dict[str, Any]],
     null_result: dict[str, Any],
     component: str,
 ) -> Callable[[str], dict[str, Any]]:
-    """Adapt a SiteContext analysis to the task(site) -> dict contract.
+    """Adapt a site analysis to the task(site) -> dict contract.
 
-    The returned task resolves the site's context (a configuration error
-    there propagates, as for any task), runs ``analyse`` and returns its
-    result with ``error: None``. If ``analyse`` raises, it returns
-    ``null_result`` with ``error`` populated (logged as ``component``).
+    The returned task runs ``analyse`` and returns its result with
+    ``error: None``. If ``analyse`` raises, it returns ``null_result`` with
+    ``error`` populated (logged as ``component``).
     """
 
     def task(site: str) -> dict[str, Any]:
-        context = SITE_REGISTRY.get_context(site=site)
         return safe_component(
-            lambda: analyse(context) | {"error": None},
+            lambda: analyse(site) | {"error": None},
             logger=logger,
             component=component,
             fallback=null_result,
@@ -130,13 +121,13 @@ def _context_task(
     return task
 
 
-missing_data_task = _context_task(
+missing_data_task = _site_task(
     analyse_missing_data, MISSING_DATA_NULL_RESULT, "missing_data_failed"
 )
-variable_quality_task = _context_task(
+variable_quality_task = _site_task(
     analyse_variable_quality, VARIABLE_QUALITY_NULL_RESULT, "variable_quality_failed"
 )
-threshold_quality_task = _context_task(
+threshold_quality_task = _site_task(
     analyse_threshold_quality, THRESHOLD_NULL_RESULT, "threshold_quality_failed"
 )
 

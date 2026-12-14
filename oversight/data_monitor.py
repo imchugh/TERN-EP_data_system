@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Site health monitoring: record coverage, flux-variable quality, threshold checks."""
+"""Site health monitoring: record coverage, flux-variable quality, threshold checks.
+
+Read-only: record coverage reads the site's raw flux file; variable quality
+and thresholds read the recent end of the site's L1 Zarr store. Nothing here
+runs processing, so a check sees what the pipeline last wrote (the L1 store
+is updated every 30 minutes).
+"""
 
 import logging
 from datetime import datetime, timedelta
@@ -7,16 +13,17 @@ from functools import cache
 from typing import Any
 
 import pandas as pd
+import xarray as xr
 from fluxcore import (
-    SiteContext,
     StatisticType,
-    VariableType,
-    build_dataframe_from_context,
     load_range_defaults,
     load_raw_data,
+    parse_variable_name,
     resolve_default_range,
 )
 
+from facts import sites
+from facts.paths import homogenised_zarr_dir
 from fluxtools import data_diagnostics
 from fluxtools.datetime_utils import (
     floor_to_interval,
@@ -52,7 +59,38 @@ THRESHOLD_NULL_RESULT: dict[str, Any] = {
 }
 
 _MONITOR_STATISTIC_TYPES = {StatisticType.AVG, None}
-_MONITOR_VARIABLE_TYPES = {VariableType.CONTINUOUS}
+
+# Days of the L1 store read for the quality checks: the longest analysis
+# period, plus one for the window's alignment.
+L1_WINDOW_DAYS = max(ANALYSIS_PERIODS_DAYS) + 1
+
+# (quantity, statistic suffix) of an L1 column, keyed by column name.
+type ColumnInfo = dict[str, tuple[str, str | None]]
+
+
+def _analysis_periods(days: int | list[int] | None) -> list[int]:
+    """Resolve the analysis periods: ANALYSIS_PERIODS_DAYS, one int or a list.
+
+    Raises:
+        ValueError: days list is empty, or any period is <= 0.
+        TypeError: days is not None, an int or a list of ints.
+    """
+    if days is None:
+        periods = ANALYSIS_PERIODS_DAYS
+    elif isinstance(days, int) and not isinstance(days, bool):
+        periods = [days]
+    elif isinstance(days, list):
+        if not days:
+            raise ValueError("days list cannot be empty")
+        if not all(isinstance(elem, int) for elem in days):
+            raise TypeError("days argument must be either an int or a list of ints")
+        periods = days
+    else:
+        raise TypeError("days argument must be either an int or a list of ints")
+
+    if any(period <= 0 for period in periods):
+        raise ValueError("All analysis periods must be positive integers")
+    return periods
 
 
 def get_missing_records(
@@ -91,26 +129,7 @@ def get_missing_records(
     if not df.index.is_monotonic_increasing:
         df = df.sort_index()
 
-    analysis_periods = ANALYSIS_PERIODS_DAYS
-
-    if days is not None:
-        if isinstance(days, int) and not isinstance(days, bool):
-            analysis_periods = [days]
-
-        elif isinstance(days, list):
-            if not days:
-                raise ValueError("days list cannot be empty")
-
-            if not all(isinstance(elem, int) for elem in days):
-                raise TypeError("days argument must be either an int or a list of ints")
-
-            analysis_periods = days
-
-        else:
-            raise TypeError("days argument must be either an int or a list of ints")
-
-    if any(period <= 0 for period in analysis_periods):
-        raise ValueError("All analysis periods must be positive integers")
+    analysis_periods = _analysis_periods(days)
 
     # Align to the interval grid and shrink each window by one interval so
     # pd.date_range's inclusive-both-ends behaviour (inside analyse_data_gaps)
@@ -178,47 +197,64 @@ def _combine_columns(series: list[pd.Series]) -> pd.Series | None:
     return combined.dropna()
 
 
+def monitor_columns(ds: xr.Dataset) -> ColumnInfo:
+    """Find the L1 columns the variable-quality check may use.
+
+    A column qualifies if it is a time series, its name parses as a
+    canonical variable name with no variable-type suffix (a continuous
+    variable, not a QC flag or count) and its ``statistic_type`` attribute
+    is average or absent.
+
+    Returns:
+        ``{column: (quantity, statistic suffix or None)}``.
+    """
+    columns: ColumnInfo = {}
+    for name in ds.data_vars:
+        if "time" not in ds[name].dims:  # crs and other scalars
+            continue
+        try:
+            parsed = parse_variable_name(str(name))
+        except Exception:  # QC flags and other non-canonical names
+            continue
+        if parsed.variable_type_id is not None:
+            continue
+        stat = ds[name].attrs.get("statistic_type")
+        statistic_type = StatisticType(stat) if stat else None
+        if statistic_type not in _MONITOR_STATISTIC_TYPES:
+            continue
+        columns[str(name)] = (
+            parsed.quantity,
+            statistic_type.suffix if statistic_type else None,
+        )
+    return columns
+
+
 def _build_monitor_series(
     df: pd.DataFrame,
     quantity: str,
-    context: SiteContext,
+    columns: ColumnInfo,
 ) -> pd.Series | None:
     """Extract a plausibility-filtered sparse Series for a single quantity.
 
-    Walks the site variable registry to find canonical column name(s) for the
-    quantity, restricts to continuous average-statistic variables, masks values
+    Takes the columns of the quantity (``monitor_columns``), masks values
     outside the shared default range (mask_to_default_range), then drops NaN
     so the resulting index contains only plausible records. Multiple columns
-    for the same quantity (e.g. different heights) are merged with combine_first.
-    Returns None if no matching column exists in df.
+    for the same quantity (e.g. different heights) are merged with
+    combine_first. Returns None if no matching column exists in df.
 
     Args:
         df: Canonical-unit DataFrame with DatetimeIndex.
         quantity: Canonical quantity name, e.g. 'Fco2'.
-        context: Site runtime config and metadata.
+        columns: The usable columns, from ``monitor_columns``.
 
     Returns:
         Sparse Series of plausible values, or None if not available.
     """
-    series: list[pd.Series] = []
-
-    for canonical_name, var_def in context.runtime_config.variables.items():
-        if var_def.quantity != quantity:
-            continue
-        if var_def.variable_type not in _MONITOR_VARIABLE_TYPES:
-            continue
-        if var_def.statistic_type not in _MONITOR_STATISTIC_TYPES:
-            continue
-        if canonical_name not in df.columns:
-            continue
-
-        statistic_suffix = (
-            var_def.statistic_type.suffix if var_def.statistic_type else None
-        )
-        series.append(
-            mask_to_default_range(df[canonical_name], canonical_name, statistic_suffix)
-        )
-
+    series = [
+        mask_to_default_range(df[name], name, suffix)
+        for name, (column_quantity, suffix) in columns.items()
+        if column_quantity == quantity and name in df.columns
+    ]
     return _combine_columns(series)
 
 
@@ -228,10 +264,20 @@ def _coverage_by_variable(
     interval_minutes: int,
     days: int | list[int] | None,
 ) -> dict[str, dict[str, float] | None]:
-    """Rolling pct_outside_range per variable; None where a series is absent/empty."""
+    """Rolling pct_outside_range per variable.
+
+    None where the variable has no column. A column with no usable value in
+    the window (a dead sensor) scores 100 for every period.
+    """
+    all_missing = {
+        f"pct_outside_range_last_{period}_days": 100.0
+        for period in _analysis_periods(days)
+    }
     return {
         var: None
-        if series is None or series.empty
+        if series is None
+        else all_missing
+        if series.empty
         else get_missing_records(
             df=series,
             reference_date=reference_date,
@@ -245,7 +291,7 @@ def _coverage_by_variable(
 
 def get_variable_quality(
     df: pd.DataFrame,
-    context: SiteContext,
+    columns: ColumnInfo,
     reference_date: datetime,
     interval_minutes: int = 30,
     days: int | list[int] | None = None,
@@ -257,11 +303,11 @@ def get_variable_quality(
     computes percentage-missing over rolling windows. The resulting percentage
     reflects both absent records AND implausible values, so it will always be
     >= the overall record-coverage figure from get_missing_records. Variables
-    not present in the site config or dataframe return None.
+    not present in the dataframe return None.
 
     Args:
         df: Canonical-unit DataFrame with DatetimeIndex.
-        context: Site runtime config and metadata.
+        columns: The usable columns, from ``monitor_columns``.
         reference_date: Upper bound of the analysis window (site-local naive
             datetime).
         interval_minutes: Expected data interval in minutes. Defaults to 30.
@@ -275,7 +321,7 @@ def get_variable_quality(
     """
     return _coverage_by_variable(
         {
-            var: _build_monitor_series(df=df, quantity=var, context=context)
+            var: _build_monitor_series(df=df, quantity=var, columns=columns)
             for var in MONITOR_VARS
         },
         reference_date=reference_date,
@@ -366,16 +412,30 @@ def get_threshold_quality(
     )
 
 
-def analyse_missing_data(context: SiteContext) -> dict[str, Any]:
+def open_l1(site: str) -> xr.Dataset:
+    """Open a site's L1 Zarr store (lazily)."""
+    return xr.open_zarr(homogenised_zarr_dir("L1") / f"{site}_L1.zarr")
+
+
+def recent_l1(
+    ds: xr.Dataset, names: list[str], tz_name: str, days: int = L1_WINDOW_DAYS
+) -> pd.DataFrame:
+    """Read the given columns for the last ``days`` before site-local now."""
+    local_now = get_local_datetime_now(tz_name=tz_name, return_tz_aware=False)
+    recent = ds[names].sel(time=slice(local_now - timedelta(days=days), None))
+    return recent.squeeze(drop=True).to_dataframe()[names]
+
+
+def analyse_missing_data(site: str) -> dict[str, Any]:
     """Analyse data recency and record coverage for a site.
 
-    Loads the site's flux slow data file, computes the time elapsed since the
-    last record (relative to site-local time), and calculates the percentage
-    of expected timestamps absent from the raw file over each standard
-    analysis period.
+    Loads the site's raw flux file (``facts.sites.flux_file``), computes the
+    time elapsed since the last record (relative to site-local time), and
+    calculates the percentage of expected timestamps absent from the file
+    over each standard analysis period.
 
     Args:
-        context: Combined site runtime config and metadata.
+        site: Site name.
 
     Returns:
         Dict with keys:
@@ -386,11 +446,9 @@ def analyse_missing_data(context: SiteContext) -> dict[str, Any]:
             - ``pct_missing_last_<N>_days``: Percentage of expected records
               absent over each standard analysis period.
     """
-    data_cfg = context.runtime_config
-    site_cfg = context.metadata
-
-    file_path = data_cfg.input_data_path / data_cfg.flux_filename
-    df = load_raw_data(file_path, data_cfg.get_file_format(data_cfg.flux_file))
+    site_cfg = sites.site_metadata(site)
+    file_path, file_format = sites.flux_file(site)
+    df = load_raw_data(file_path, file_format)
 
     local_now_naive = get_local_datetime_now(
         tz_name=site_cfg.time_zone, return_tz_aware=False
@@ -416,69 +474,69 @@ def analyse_missing_data(context: SiteContext) -> dict[str, Any]:
     return result
 
 
-def analyse_variable_quality(context: SiteContext) -> dict[str, Any]:
+def analyse_variable_quality(site: str) -> dict[str, Any]:
     """Analyse plausible-value coverage for each monitored flux variable.
 
-    Builds a unit-converted canonical dataframe for MONITOR_VARS quantities,
-    then computes per-variable percentage-outside-range over each standard
-    analysis period. The metric combines absent records and implausible values,
-    so it will always be >= the record-coverage figure from analyse_missing_data.
+    Reads the MONITOR_VARS columns from the recent end of the site's L1 Zarr
+    store, then computes per-variable percentage-outside-range over each
+    standard analysis period. The metric combines absent records and
+    implausible values, so it will always be >= the record-coverage figure
+    from analyse_missing_data.
 
     Args:
-        context: Combined site runtime config and metadata.
+        site: Site name.
 
     Returns:
         Dict keyed by variable name (entries from MONITOR_VARS). Each value
         is a period-keyed dict of ``pct_outside_range_last_<N>_days`` floats,
-        or None if the variable is not configured or present for this site.
+        or None if the variable is not in the site's L1 store.
     """
-    df = build_dataframe_from_context(ctx=context, quantities=set(MONITOR_VARS))
-
-    local_now_naive = get_local_datetime_now(
-        tz_name=context.metadata.time_zone, return_tz_aware=False
-    )
+    ds = open_l1(site)
+    site_cfg = sites.site_metadata(site)
+    columns = {
+        name: info
+        for name, info in monitor_columns(ds).items()
+        if info[0] in MONITOR_VARS
+    }
 
     return get_variable_quality(
-        df=df,
-        context=context,
-        reference_date=local_now_naive,
-        interval_minutes=context.metadata.time_step,
+        df=recent_l1(ds, list(columns), site_cfg.time_zone),
+        columns=columns,
+        reference_date=get_local_datetime_now(
+            tz_name=site_cfg.time_zone, return_tz_aware=False
+        ),
+        interval_minutes=site_cfg.time_step,
     )
 
 
-def analyse_threshold_quality(context: SiteContext) -> dict[str, Any]:
+def analyse_threshold_quality(site: str) -> dict[str, Any]:
     """Analyse threshold-based coverage for each entry in THRESHOLD_SPECS.
 
-    Derives the base quantities (e.g. 'Diag' from 'Diag_IRGA') from the site
-    variable config, builds a unit-converted canonical dataframe for those
-    quantities, then computes per-variable percentage-outside-range over each
-    standard analysis period. Variables not configured or not present for the
-    site return None.
+    Reads the columns named for each THRESHOLD_SPECS entry (e.g. 'Diag_IRGA')
+    from the recent end of the site's L1 Zarr store, then computes
+    per-variable percentage-outside-range over each standard analysis period.
+    Variables not in the site's store return None.
 
     Args:
-        context: Combined site runtime config and metadata.
+        site: Site name.
 
     Returns:
         Dict keyed by variable name (entries from THRESHOLD_SPECS). Each
         value is a period-keyed dict of ``pct_outside_range_last_<N>_days``
-        floats, or None if the variable is not configured or present for this
-        site.
+        floats, or None if the variable is not in the site's L1 store.
     """
-    base_quantities = {
-        var_def.quantity
-        for quantity in THRESHOLD_SPECS
-        for var_def in context.runtime_config.variables.values()
-        if quantity.startswith(var_def.quantity)
-    }
-
-    df = build_dataframe_from_context(ctx=context, quantities=base_quantities)
-
-    local_now_naive = get_local_datetime_now(
-        tz_name=context.metadata.time_zone, return_tz_aware=False
-    )
-
+    ds = open_l1(site)
+    site_cfg = sites.site_metadata(site)
+    names = [
+        str(name)
+        for name in ds.data_vars
+        if not str(name).endswith("QCFlag")
+        and str(name).startswith(tuple(THRESHOLD_SPECS))
+    ]
     return get_threshold_quality(
-        df=df,
-        reference_date=local_now_naive,
-        interval_minutes=context.metadata.time_step,
+        df=recent_l1(ds, names, site_cfg.time_zone),
+        reference_date=get_local_datetime_now(
+            tz_name=site_cfg.time_zone, return_tz_aware=False
+        ),
+        interval_minutes=site_cfg.time_step,
     )

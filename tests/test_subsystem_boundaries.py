@@ -140,15 +140,7 @@ ALLOWED = {
 FLUXCORE_PROCESSING_PREFIXES = ("build_L", "build_dataframe", "build_dataset", "run_")
 
 # (importing module, imported module or fluxcore name) -> why, and what removes it.
-KNOWN_EXCEPTIONS = {
-    ("oversight.state_task_orchestrator", "services.metadata.site_registry"): (
-        "site contexts for data_monitor's tasks; read the L1 Zarr store instead "
-        "(data_monitor step)"
-    ),
-    ("oversight.data_monitor", "fluxcore:build_dataframe_from_context"): (
-        "oversight runs processing; read the L1 Zarr store instead (data_monitor step)"
-    ),
-}
+KNOWN_EXCEPTIONS: dict[tuple[str, str], str] = {}
 
 
 def _module_name(path: Path) -> str:

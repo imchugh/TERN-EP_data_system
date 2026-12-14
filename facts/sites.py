@@ -17,7 +17,7 @@ locations or time settings reads them here instead.
 import threading
 from pathlib import Path
 
-from fluxcore import SiteMetadata
+from fluxcore import DEFAULT_FILE_FORMAT, FileFormat, LoggerType, SiteMetadata
 
 from facts import config_loader, paths
 from facts.site_aliases import SITE_ALIASES
@@ -85,3 +85,27 @@ def site_metadata(site: str) -> SiteMetadata:
     if metadata is None:
         raise UnknownSiteError(f"No metadata found for site {site}!")
     return metadata
+
+
+def site_config(site: str) -> dict:
+    """Return a pipeline site's L1 site config as written (no validation).
+
+    For reading a few facts from it. Building a runtime config from it (with
+    instrument validation) is orchestration's job (``SiteRegistry``).
+    """
+    return config_loader.load_config_file(SITE_CONFIG_DIR / f"{site}.yml")
+
+
+def flux_file(site: str) -> tuple[Path, FileFormat]:
+    """Return the path of a site's master flux file and the format it's read as.
+
+    The flux file is the L1 config's ``flux_file``; it lives in the site's
+    ``flux_slow`` raw-data folder.
+    """
+    config = site_config(site)
+    name = config["flux_file"]
+    file_format = DEFAULT_FILE_FORMAT[LoggerType(config["file_formats"][name])]
+    folder = paths.get_local_stream_path(
+        resource="raw_data", stream="flux_slow", site=site
+    )
+    return folder / f"{name}.{file_format.extension}", file_format
