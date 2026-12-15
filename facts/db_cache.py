@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from facts import config_loader, paths
-from fluxtools.datetime_utils import get_utc_now
+from fluxtools.datetime_utils import get_utc_now, get_UTC_offset
 from fluxtools.file_io import write_yml_file
 
 SITE_METADATA = "site_metadata"
@@ -40,6 +40,24 @@ SOURCES = {
     INSTRUMENT_VOCAB: "TERN controlled vocabularies, SPARQL (tern_vocabs_core)",
 }
 RECORD_FILE = "facts_cache.yml"
+
+# The knowledge graph fields the site metadata cache holds (names from
+# facts.site_metadata_repository.FIELDS), in the order the cache writes them.
+SITE_METADATA_FIELDS = (
+    "id",
+    "fluxnet_id",
+    "date_commissioned",
+    "date_decommissioned",
+    "latitude",
+    "longitude",
+    "elevation",
+    "time_step",
+    "freq_hz",
+    "canopy_height",
+    "soil",
+    "tower_height",
+    "vegetation",
+)
 
 # Site metadata fields that hold numbers. The endpoint returns them as text,
 # heights with float32 noise ("13.69999980926514"); the cache keeps them as
@@ -260,10 +278,35 @@ def record_refresh(names: list[str], config_dir: Path) -> None:
 
 
 def fetch_site_metadata() -> dict[str, dict]:
-    """Query the knowledge graph for the current sites, shaped for the cache."""
-    from facts.site_metadata_repository import get_flux_tower_fields_from_rdf
+    """Query the knowledge graph for the current sites, shaped for the cache.
 
-    return shape_site_metadata(get_flux_tower_fields_from_rdf(query="operational"))
+    Fetches ``SITE_METADATA_FIELDS`` for towers with a FLUXNET ID, then adds
+    the graph label (``dsa_label``), the site name and the time zone and UTC
+    offset derived from the location.
+    """
+    from facts.site_metadata_repository import get_fields
+
+    fetched = get_fields([*SITE_METADATA_FIELDS, "label"], required=["fluxnet_id"])
+    records = {}
+    for site, record in fetched.items():
+        record["site_name"] = site
+        record["dsa_label"] = record.pop("label")
+        record.update(_time_zone(record))
+        records[site] = record
+    return shape_site_metadata(records)
+
+
+def _time_zone(record: dict) -> dict:
+    """Return the time zone and UTC offset at a record's location (None if unknown)."""
+    from fluxcore.infrastructure.datetime_utils import get_timezone
+
+    try:
+        time_zone = get_timezone(
+            lat=float(record["latitude"]), lon=float(record["longitude"])
+        )
+    except KeyError:
+        return {"time_zone": None, "UTC_offset": None}
+    return {"time_zone": time_zone, "UTC_offset": get_UTC_offset(tz_name=time_zone)}
 
 
 def fetch_instrument_vocab() -> list[dict]:

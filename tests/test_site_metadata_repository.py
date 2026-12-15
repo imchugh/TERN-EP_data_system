@@ -1,0 +1,114 @@
+"""The knowledge graph field catalogue and the queries built from it (offline)."""
+
+import unittest
+from unittest import mock
+
+from facts import site_metadata_repository as repo
+
+T1 = "https://w3id.org/tern/resources/t1"
+T2 = "https://w3id.org/tern/resources/t2"
+
+
+def rows(*triples):
+    return [{"tower": t, "field": f, "value": v} for t, f, v in triples]
+
+
+class CatalogueTestCase(unittest.TestCase):
+    def test_every_field_names_a_known_node_and_kind(self):
+        for name, spec in repo.FIELDS.items():
+            self.assertIn(spec.node, repo.NODES, name)
+            self.assertIn(spec.kind, repo.KINDS, name)
+            self.assertEqual(spec.kind == "node", not spec.uri, name)
+
+    def test_no_two_fields_read_the_same_entry(self):
+        entries = [(s.node, s.kind, s.uri) for s in repo.FIELDS.values()]
+        self.assertEqual(len(entries), len(set(entries)))
+
+    def test_fields_on_a_node(self):
+        self.assertIn("flux_measurement_height", repo.fields_on("deployment"))
+        self.assertIn("sonic_irga_separation_azimuth", repo.fields_on("sensor"))
+        with self.assertRaises(ValueError):
+            repo.fields_on("nowhere")
+
+    def test_unknown_field_is_refused_before_querying(self):
+        with mock.patch.object(repo, "run_sparql") as run:
+            with self.assertRaises(repo.UnknownFieldError):
+                repo.get_fields(["latitude", "not_a_field"])
+        run.assert_not_called()
+
+
+class QueryTestCase(unittest.TestCase):
+    def test_each_field_is_its_own_union_branch(self):
+        query = repo.build_fields_query(
+            ["latitude", "flux_measurement_height"], required=["fluxnet_id"]
+        )
+        self.assertEqual(query.count("UNION"), 2)  # label + 2 fields
+        self.assertIn("ssn:deployedOnPlatform ?tower", query)
+        self.assertIn("fluxnetID> ?required0 .", query)
+        self.assertIn("FILTER NOT EXISTS", query)
+
+    def test_decommissioned_towers_on_request(self):
+        query = repo.build_fields_query(["latitude"], current_only=False)
+        self.assertNotIn("dateDecommissioned", query)
+
+
+class GetFieldsTestCase(unittest.TestCase):
+    def fetch(self, result, *args, **kwargs):
+        with mock.patch.object(repo, "run_sparql", return_value=result):
+            return repo.get_fields(*args, **kwargs)
+
+    def test_records_are_keyed_by_site_in_the_order_asked(self):
+        result = self.fetch(
+            rows(
+                (T1, "label", "Wombat Forest 2 Flux Station"),
+                (T1, "latitude", "-37.4"),
+                (T1, "canopy_height", "25"),
+                (T2, "label", "Gingin Flux Station"),
+                (T2, "canopy_height", "4.8"),
+            ),
+            ["canopy_height", "latitude"],
+        )
+        self.assertEqual(list(result), ["Gingin", "WombatForest"])
+        self.assertEqual(list(result["WombatForest"]), ["canopy_height", "latitude"])
+        self.assertEqual(result["Gingin"], {"canopy_height": "4.8"})
+
+    def test_a_single_name_and_several_values(self):
+        result = self.fetch(
+            rows(
+                (T1, "label", "Gingin Flux Station"),
+                (T1, "collaborator", "a"),
+                (T1, "collaborator", "b"),
+                (T1, "collaborator", "a"),
+            ),
+            "collaborator",
+        )
+        self.assertEqual(result["Gingin"], {"collaborator": ["a", "b"]})
+
+    def test_sites_filter_and_graph_labels(self):
+        triples = rows(
+            (T1, "label", "Gingin Flux Station"),
+            (T2, "label", "Whroo Flux Station"),
+        )
+        self.assertEqual(list(self.fetch(triples, [], sites=["Whroo"])), ["Whroo"])
+        self.assertEqual(
+            list(self.fetch(triples, [], format_site_names=False)),
+            ["Gingin Flux Station", "Whroo Flux Station"],
+        )
+
+    def test_two_towers_with_one_site_name_is_an_error(self):
+        with self.assertRaises(ValueError):
+            self.fetch(
+                rows(
+                    (T1, "label", "Samford Ecological Research Facility Flux Station"),
+                    (
+                        T2,
+                        "label",
+                        "Samford Ecological Research Facility 2 Flux Station",
+                    ),
+                ),
+                [],
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
