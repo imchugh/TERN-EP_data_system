@@ -59,7 +59,6 @@ MOVED = {
     "services.metadata.instrument_validation_cache": (
         "facts.instrument_validation_cache"
     ),
-    "services.metadata.rdf_label_resolver": "facts.rdf_label_resolver",
     "services.metadata.site_metadata_repository": "facts.site_metadata_repository",
     # 2026-12-15, step 4
     "ops.freshness": "oversight.freshness",

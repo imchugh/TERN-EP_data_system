@@ -12,7 +12,7 @@ from test_subsystem_boundaries import _modules, imports
 from facts import db_cache, paths
 
 # The modules that query TERN's databases. Only the refresh may use them.
-QUERY_MODULES = {"facts.site_metadata_repository", "facts.rdf_label_resolver"}
+QUERY_MODULES = {"facts.site_metadata_repository"}
 REFRESH = {"facts.db_cache", *QUERY_MODULES}
 
 ROWS = [  # the vocabulary query: one row per (concept, ancestor)
