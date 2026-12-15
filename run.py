@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Entry point for the flux data pipeline task runner."""
+"""Entry point for the TERN-EP system's task runner (ep_system)."""
 
 import argparse
 import sys

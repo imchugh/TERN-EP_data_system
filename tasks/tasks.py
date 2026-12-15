@@ -1,4 +1,4 @@
-"""Task runner and orchestrator for the flux data pipeline.
+"""Task runner and orchestrator for the TERN-EP system (ep_system).
 
 Imports the three task modules to trigger @register decorators, then
 instantiates SiteTaskManager (validation requires SITE_TASKS / GLOBAL_TASKS
