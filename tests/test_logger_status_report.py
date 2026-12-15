@@ -1,7 +1,8 @@
 """Tests for the pure state-loading logic in logger_status_report.
 
-Rendering and the CLI (which imports oversight.state_task_orchestrator and
-hits the real state directory) are exercised via manual verification, not here.
+State is written as task files and compiled with the real compile_geojson, so
+the tests read through the status GeoJSON as the report does. Rendering and
+the CLI (which reads the real state directory) are verified by hand.
 """
 
 import json
@@ -14,11 +15,14 @@ from oversight.logger_status_report import (
     build_report_data,
 )
 from oversight.network_state_common import STATE_ERROR, STATE_NA, STATE_NO_DATA
+from oversight.state_task_orchestrator import compile_geojson
 
 
 def _write_state(state_dir: Path, task_name: str, sites: dict) -> None:
+    """Write one task's state file, then compile the status GeoJSON the report reads."""
     payload = {"updated_at": "2026-08-17T07:00:00+00:00", "sites": sites}
     (state_dir / f"{task_name}.json").write_text(json.dumps(payload), encoding="utf-8")
+    compile_geojson(state_dir=state_dir)
 
 
 class TestBuildLoggerTable(unittest.TestCase):

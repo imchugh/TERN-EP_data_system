@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Build a site x metric health report from the network state-task snapshot files.
+"""Build a site x metric health report from the status GeoJSON.
 
-Reads the per-task state JSON files that `oversight/state_task_orchestrator.py`
-writes to its state directory (one `<task_name>.json` per task, refreshed by manually
-running `python run.py construct_status_geojson` — this tool does not trigger that
-itself, see the module's own docstring), and renders a self-contained HTML report:
+Reads the per-task results that `oversight/state_task_orchestrator.py`
+compiles into the status GeoJSON (`network_state.json`, rebuilt daily by the
+scheduled `construct_status_geojson` task — this tool does not trigger that
+itself), and renders a self-contained HTML report:
 a dropdown selects one of five health-metric groups (missing_data,
 variable_quality, threshold_quality, nc_last_record, network_connectivity),
 each rendered as a site x sub-metric heatmap. logger_status is a point-in-time
@@ -33,8 +33,7 @@ identities.)
 
 Every group (any with `"has_map": True` in `GROUPS` -- currently all five) renders a
 zoomable map of Australia alongside its table, plotting every site by real
-location (`SITE_REGISTRY` lat/lon, same source
-`state_task_orchestrator.compile_geojson` uses) and colouring each marker by a
+location (the status GeoJSON's point geometry) and colouring each marker by a
 second dropdown, "Map metric" — the selected column stays full-opacity in the
 table, the rest dim (`ghost`) but stay readable, since these are genuinely
 different signals worth comparing side by side. `variable_quality`/
@@ -52,8 +51,8 @@ the metric value — day-count metrics (`days_since_last_record`,
 `pct_outside_range_*`) each have their own band edges, see `band_for_count`/
 `band_for_pct`.
 
-This tool only reads existing state files (via `state_task_orchestrator.STATE_DIR`/
-`SITE_REGISTRY` and `connectivity.connectivity_sites()`) and does not modify or
+This tool only reads the status GeoJSON (and `connectivity.connectivity_sites()`)
+and does not modify or
 execute any of the underlying monitoring tasks — see the "Layering constraint" note
 in the project plan this was built from: `services/network/*.py` stays untouched,
 all report-specific logic (thresholds, HTML, the Grafana link) lives here.
@@ -75,10 +74,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from oversight.network_state_common import (
+    GEOJSON_NAME,
     GRAFANA_URL,
     STATE_NO_DATA,
+    default_state_dir,
+    load_network_state,
     load_state,
+    network_sites,
     row_state,
+    site_coordinates,
     uniform_row,
 )
 
@@ -1280,7 +1284,7 @@ _HTML_TEMPLATE = """<!doctype html>
   renderGroup(data.groups[0].key);
 
   document.getElementById("footer").textContent =
-    "State source: oversight/state_task_orchestrator.py per-task state files " +
+    "State source: the status GeoJSON, network_state.json " +
     "(read as-is, not re-run by this report). Site names link to Grafana (base URL, " +
     "not yet site-parameterised). Hover or focus a cell for detail.";
 })();
@@ -1313,32 +1317,19 @@ def main() -> None:
         "--state-dir",
         type=Path,
         default=None,
-        help="Override the state directory (default: orchestrator's STATE_DIR)",
+        help="Override the state directory (default: paths.yml network/state)",
     )
     args = parser.parse_args()
 
-    # Deferred: state_task_orchestrator pulls in the full services.network import
-    # chain (SiteRegistry, connectivity, data_monitor, logger_monitor, nc_monitor)
-    # at module level, which is unnecessary overhead for --help and keeps the pure
-    # logic above unit-testable without it — same reasoning as tasks.tasks.mngr in
-    # task_status_matrix.py.
     from oversight.connectivity import connectivity_sites
-    from oversight.state_task_orchestrator import SITE_REGISTRY, STATE_DIR
 
-    state_dir = args.state_dir or STATE_DIR
-    sites = SITE_REGISTRY.names()
+    state_dir = args.state_dir or default_state_dir()
+    geojson = load_network_state(state_dir)
+    if geojson is None:
+        sys.exit(f"No readable {GEOJSON_NAME} in {state_dir}")
+    sites = network_sites(geojson)
     eligible = set(connectivity_sites())
-
-    site_coords: dict[str, tuple[float, float]] = {}
-    for site in sites:
-        try:
-            metadata = SITE_REGISTRY.get_context(site=site).metadata
-            site_coords[site] = (
-                float(metadata["longitude"]),
-                float(metadata["latitude"]),
-            )
-        except Exception as exc:
-            print(f"  (skipping map marker for {site!r}: {exc})")
+    site_coords = site_coordinates(geojson)
 
     now = datetime.now(UTC)
     data = build_report_data(

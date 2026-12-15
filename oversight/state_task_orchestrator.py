@@ -80,11 +80,12 @@ from oversight.data_monitor import (
 # reference/fallback if file delivery ever breaks for a site.
 from oversight.logger_monitor_by_file import check_logger_status
 from oversight.nc_monitor import check_nc_last_record
+from oversight.network_state_common import GEOJSON_NAME
 
 logger = logging.getLogger(__name__)
 
 STATE_DIR = paths.get_local_stream_path(resource="network", stream="state")
-GEOJSON_PATH = STATE_DIR / "network_state.json"
+GEOJSON_PATH = STATE_DIR / GEOJSON_NAME
 
 # Shared type alias for the two-argument persist-callback contract.
 type PersistFn = Callable[[dict[str, Any], str], None]
@@ -280,13 +281,15 @@ def run_task_for_all_sites(
 
 def _load_site_pivot(
     task_names: list[str], state_dir: Path, failure_event: str
-) -> dict[str, dict[str, Any]]:
+) -> tuple[dict[str, dict[str, Any]], dict[str, str | None]]:
     """Read per-task state files and pivot them to ``{site: {task: result}}``.
 
-    Missing or unreadable task files are skipped with a warning logged as
+    Also returns ``{task: updated_at}`` for each file read. Missing or
+    unreadable task files are skipped with a warning logged as
     ``failure_event``.
     """
     sites: dict[str, dict[str, Any]] = {}
+    sources: dict[str, str | None] = {}
 
     for task_name in task_names:
         path = state_dir / f"{task_name}.json"
@@ -294,13 +297,14 @@ def _load_site_pivot(
             payload = read_json(file_path=path)
             for site, result in payload.get("sites", {}).items():
                 sites.setdefault(site, {})[task_name] = result
+            sources[task_name] = payload.get("updated_at")
         except Exception as exc:
             logger.warning(
                 failure_event,
                 extra={"task": task_name, "error": str(exc)},
             )
 
-    return sites
+    return sites, sources
 
 
 def compile_geojson(
@@ -312,8 +316,10 @@ def compile_geojson(
     Reads each ``<task_name>.json`` from ``state_dir``, pivots from task-first
     to site-first, then assembles one GeoJSON Feature per pipeline site.
     Coordinates come from the site metadata (``facts.sites``); task results
-    are nested in ``properties`` under their task name. Writes ``network_state.json`` to
-    ``state_dir``.
+    are nested in ``properties`` under their task name, and ``metadata.sources``
+    records each task file's ``updated_at``. Writes ``network_state.json`` to
+    ``state_dir``. It is the one input of the health reports
+    (``oversight/network_state_common.py``).
 
     Missing or unreadable task files are skipped with a warning. Sites without
     resolvable geometry are omitted from the output.
@@ -326,7 +332,9 @@ def compile_geojson(
     if task_names is None:
         task_names = state_names()
 
-    site_results = _load_site_pivot(task_names, state_dir, "geojson_read_failed")
+    site_results, sources = _load_site_pivot(
+        task_names, state_dir, "geojson_read_failed"
+    )
 
     features = []
     for site_name in pipeline_sites():
@@ -356,7 +364,7 @@ def compile_geojson(
     geojson = {
         "type": "FeatureCollection",
         "features": features,
-        "metadata": {"updated_at": get_utc_now(as_iso=True)},
+        "metadata": {"updated_at": get_utc_now(as_iso=True), "sources": sources},
     }
 
     out_path = state_dir / GEOJSON_PATH.name
@@ -397,7 +405,7 @@ def compile_site_summary(
     if task_names is None:
         task_names = state_names()
 
-    sites = _load_site_pivot(task_names, state_dir, "site_summary_read_failed")
+    sites, _ = _load_site_pivot(task_names, state_dir, "site_summary_read_failed")
 
     write_state(results=sites, task_name="site_summary", state_dir=state_dir)
 

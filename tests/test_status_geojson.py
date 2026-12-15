@@ -9,6 +9,12 @@ from unittest import mock
 from oversight import freshness
 from oversight import state_task_orchestrator as orchestrator
 from oversight.freshness import LATE, Copy, Result
+from oversight.network_state_common import (
+    load_network_state,
+    load_state,
+    network_sites,
+    site_coordinates,
+)
 
 
 class FreshnessInGeoJSONTestCase(unittest.TestCase):
@@ -39,6 +45,37 @@ class FreshnessInGeoJSONTestCase(unittest.TestCase):
         self.assertNotIn(
             "freshness", [s["task_name"] for s in orchestrator.STATE_TASK_SPECS]
         )
+
+
+class ReportsReadTheGeoJSONTestCase(unittest.TestCase):
+    """The reports' loader gives back each task's state file through the GeoJSON."""
+
+    def test_load_state_round_trips_through_the_geojson(self):
+        location = {"latitude": -35.0, "longitude": 148.0}
+        results = {"SiteA": {"pct": 1.0}, "SiteB": {"error": "boom"}}
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(
+                orchestrator, "pipeline_sites", return_value=["SiteA", "SiteB"]
+            ),
+            mock.patch.object(orchestrator, "site_metadata", return_value=location),
+        ):
+            state_dir = Path(tmp)
+            orchestrator.write_state(results, "missing_data", state_dir=state_dir)
+            written = json.loads((state_dir / "missing_data.json").read_text())
+            orchestrator.compile_geojson(state_dir=state_dir)
+            loaded = load_state(state_dir, "missing_data")
+            absent = load_state(state_dir, "logger_status")
+            geojson = load_network_state(state_dir)
+
+        self.assertEqual(loaded, written)
+        self.assertIsNone(absent)
+        self.assertEqual(network_sites(geojson), ["SiteA", "SiteB"])
+        self.assertEqual(site_coordinates(geojson)["SiteA"], (148.0, -35.0))
+
+    def test_no_geojson_means_no_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(load_state(Path(tmp), "missing_data"))
 
 
 if __name__ == "__main__":

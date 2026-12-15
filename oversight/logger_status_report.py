@@ -10,14 +10,13 @@ itself reachable and healthy right now" vs. "is data quality degrading" —
 so it gets its own page rather than a tab bolted onto the trend matrix. Each
 page links to the other via a header nav link.
 
-Reads `logger_status.json` from the state directory written by
-`oversight/state_task_orchestrator.py` (refreshed by manually running
-`python run.py construct_status_geojson` — this tool does not trigger that
-itself) and renders a self-contained HTML table: one row per site, a flag
-column (ok / na / no_data / error), and the raw logger fields.
+Reads the `logger_status` results from the status GeoJSON
+(`network_state.json`, rebuilt daily by the scheduled
+`construct_status_geojson` task — this tool does not trigger that itself)
+and renders a self-contained HTML table: one row per site, a flag column
+(ok / na / no_data / error), and the raw logger fields.
 
-This tool only reads existing state files (via
-`state_task_orchestrator.STATE_DIR`/`SITE_REGISTRY` and
+This tool only reads the status GeoJSON (and
 `connectivity.connectivity_sites()`) and does not modify or execute any of
 the underlying monitoring tasks — same layering constraint as
 `network_health_matrix.py`: `services/network/*.py` stays untouched, all
@@ -39,9 +38,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from oversight.network_state_common import (
+    GEOJSON_NAME,
     GRAFANA_URL,
     STATE_ERROR,
+    default_state_dir,
+    load_network_state,
     load_state,
+    network_sites,
     row_state,
 )
 
@@ -358,7 +361,7 @@ _HTML_TEMPLATE = """<!doctype html>
   table.appendChild(tbody);
 
   document.getElementById("footer").textContent =
-    "State source: oversight/state_task_orchestrator.py logger_status.json " +
+    "State source: the status GeoJSON, network_state.json " +
     "(read as-is, not re-run by this report). Site names link to Grafana (base URL, " +
     "not yet site-parameterised). Hover or focus a flag for detail.";
 })();
@@ -392,19 +395,17 @@ def main() -> None:
         "--state-dir",
         type=Path,
         default=None,
-        help="Override the state directory (default: orchestrator's STATE_DIR)",
+        help="Override the state directory (default: paths.yml network/state)",
     )
     args = parser.parse_args()
 
-    # Deferred: state_task_orchestrator pulls in the full services.network import
-    # chain (SiteRegistry, connectivity, data_monitor, logger_monitor, nc_monitor)
-    # at module level, which is unnecessary overhead for --help and keeps the pure
-    # logic above unit-testable without it — same reasoning as network_health_matrix.py.
     from oversight.connectivity import connectivity_sites
-    from oversight.state_task_orchestrator import SITE_REGISTRY, STATE_DIR
 
-    state_dir = args.state_dir or STATE_DIR
-    sites = SITE_REGISTRY.names()
+    state_dir = args.state_dir or default_state_dir()
+    geojson = load_network_state(state_dir)
+    if geojson is None:
+        sys.exit(f"No readable {GEOJSON_NAME} in {state_dir}")
+    sites = network_sites(geojson)
     eligible = set(connectivity_sites())
 
     data = build_report_data(state_dir, sites, eligible)
