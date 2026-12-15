@@ -37,13 +37,44 @@ class CatalogueTestCase(unittest.TestCase):
         run.assert_not_called()
 
 
+class NodesTestCase(unittest.TestCase):
+    def test_list_nodes_describes_every_node_and_its_fields(self):
+        nodes = {n["node"]: n for n in repo.list_nodes()}
+        self.assertEqual(list(nodes), list(repo.NODES))
+        self.assertIsNone(nodes["tower"]["link"])
+        self.assertTrue(nodes["deployment"]["inbound"])
+        self.assertIn("flux_measurement_height", nodes["deployment"]["fields"])
+        self.assertTrue(all(n["description"] for n in nodes.values()))
+
+    def test_node_reach_follows_link_direction(self):
+        self.assertEqual(repo.NODES["tower"].reach("?n"), "")
+        self.assertTrue(repo.NODES["sensor"].reach("?n").startswith("?tower <"))
+        self.assertTrue(repo.NODES["deployment"].reach("?n").endswith("> ?tower ."))
+
+    def test_discovered_links_are_classified(self):
+        hosts = repo.NODES["sensor"].link
+        result = [
+            {"direction": "out", "link": hosts, "n_towers": "49"},
+            {"direction": "out", "link": f"{repo.TERN}technician", "n_towers": "35"},
+            {"direction": "out", "link": f"{repo.TERN}hasAttribute", "n_towers": "68"},
+            {"direction": "in", "link": "u:somethingNew", "n_towers": "3"},
+        ]
+        with mock.patch.object(repo, "run_sparql", return_value=result):
+            links = repo.discover_nodes()
+        self.assertEqual(
+            [link["catalogued"] for link in links],
+            [None, "entries", "node:sensor", "field:technician"],
+        )
+        self.assertEqual(links[0]["n_towers"], 3)
+
+
 class QueryTestCase(unittest.TestCase):
     def test_each_field_is_its_own_union_branch(self):
         query = repo.build_fields_query(
             ["latitude", "flux_measurement_height"], required=["fluxnet_id"]
         )
         self.assertEqual(query.count("UNION"), 2)  # label + 2 fields
-        self.assertIn("ssn:deployedOnPlatform ?tower", query)
+        self.assertIn("ssn/deployedOnPlatform> ?tower", query)
         self.assertIn("fluxnetID> ?required0 .", query)
         self.assertIn("FILTER NOT EXISTS", query)
 

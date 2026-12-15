@@ -1,22 +1,13 @@
 """Fetch flux station details from TERN's knowledge graph (SPARQL).
 
 The graph keeps a flux tower's details on several nodes, not all on the
-tower:
-
-- ``tower``: the tower itself (``tern:platformType`` flux tower). Plain
-  predicates (``tern:fluxnetID``, ``tern:igbpCode``, ...), attributes
-  (``tern:hasAttribute [tern:attribute X; tern:hasSimpleValue v]``) and
-  observations (``tern:hasObservation [sosa:observedProperty X;
-  sosa:hasSimpleResult v]``).
-- ``geometry``: the tower's point (``geosparql:hasGeometry``): lat, long,
-  elevation.
-- ``sensor``: the eddy-covariance system the tower hosts (``sosa:hosts``,
-  URI ``<tower>/sensor``): flux species and the sonic-IRGA separation
-  (distance, bearing from sonic to IRGA, vertical offset; see FIELDS).
-- ``deployment``: deployments on the tower (``ssn:deployedOnPlatform``):
-  flux measurement height. Phenocam deployments are on the tower too.
-- ``site``: the site hosting the tower (``sosa:isHostedBy``): broader site
-  descriptions (climate statistics, eLTER classes).
+tower: the tower itself, its geometry, the eddy-covariance system it hosts,
+its deployments and the site hosting it (``NODES``, with a description of
+each; ``list_nodes()``). On each node an entry is a plain predicate, an
+attribute (``tern:hasAttribute [tern:attribute X; tern:hasSimpleValue v]``)
+or an observation (``tern:hasObservation [sosa:observedProperty X;
+sosa:hasSimpleResult v]``). ``discover_nodes()`` lists every link into or
+out of the towers, so a new kind of node shows up as an uncatalogued link.
 
 ``FIELDS`` names the entries this repo knows, with the node each is on.
 ``list_node_entries(node)`` asks the graph what a node holds (to find new
@@ -65,13 +56,52 @@ PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 """
 
-# How each node is reached from the tower (?tower); {node} is its variable.
-NODES = {
-    "tower": "",
-    "geometry": "?tower geosparql:hasGeometry {node} .",
-    "sensor": "?tower sosa:hosts {node} .",
-    "deployment": "{node} ssn:deployedOnPlatform ?tower .",
-    "site": "?tower sosa:isHostedBy {node} .",
+
+@dataclass(frozen=True)
+class GraphNode:
+    """A node holding tower details, and the link that reaches it from the tower."""
+
+    description: str
+    link: str | None = None  # predicate URI; None for the tower itself
+    inbound: bool = False  # True: the node links to the tower (node link tower)
+
+    def reach(self, node: str) -> str:
+        """Return the pattern binding ``node`` from ``?tower`` ('' for the tower)."""
+        if self.link is None:
+            return ""
+        if self.inbound:
+            return f"{node} <{self.link}> ?tower ."
+        return f"?tower <{self.link}> {node} ."
+
+
+SOSA = "http://www.w3.org/ns/sosa/"
+
+NODES: dict[str, GraphNode] = {
+    "tower": GraphNode(
+        "The flux tower itself (tern:platformType flux tower): identity, dates, "
+        "codes, people, tower and canopy height, soil, climate statistics"
+    ),
+    "geometry": GraphNode(
+        "The tower's point: latitude, longitude, elevation",
+        "http://www.opengis.net/ont/geosparql#hasGeometry",
+    ),
+    "sensor": GraphNode(
+        "The eddy-covariance system the tower hosts (URI <tower>/sensor): flux "
+        "species and the sonic-IRGA separation (distance, bearing from sonic "
+        "to IRGA, vertical offset)",
+        f"{SOSA}hosts",
+    ),
+    "deployment": GraphNode(
+        "Deployments on the tower: flux measurement height. Phenocam "
+        "deployments are on the tower too",
+        "http://www.w3.org/ns/ssn/deployedOnPlatform",
+        inbound=True,
+    ),
+    "site": GraphNode(
+        "The site hosting the tower: broader site descriptions (climate "
+        "statistics, eLTER classes)",
+        f"{SOSA}isHostedBy",
+    ),
 }
 
 # How an entry of each kind is read from its node: {node}, {key} (the
@@ -295,6 +325,25 @@ def fields_on(node: str) -> list[str]:
     return [name for name, spec in FIELDS.items() if spec.node == node]
 
 
+def list_nodes() -> list[dict]:
+    """Return the nodes tower details live on, with how each is reached.
+
+    One dict per node: ``node``, ``description``, ``link`` (the predicate
+    from the tower, None for the tower), ``inbound`` (the node links to the
+    tower rather than the tower to it) and ``fields`` (its catalogued fields).
+    """
+    return [
+        {
+            "node": name,
+            "description": spec.description,
+            "link": spec.link,
+            "inbound": spec.inbound,
+            "fields": fields_on(name),
+        }
+        for name, spec in NODES.items()
+    ]
+
+
 def field_spec(name: str) -> GraphField:
     """Return where a field lives.
 
@@ -330,7 +379,7 @@ def _field_read(name: str, value: str, suffix: str) -> str:
     """Return the pattern binding ``value`` to a field's value(s)."""
     spec = field_spec(name)
     node = "?tower" if spec.node == "tower" else f"?node{suffix}"
-    reach = NODES[spec.node].format(node=node)
+    reach = NODES[spec.node].reach(node)
     read = KINDS[spec.kind].format(
         node=node, key=f"<{spec.uri}>", value=value, tmp=f"?tmp{suffix}"
     )
@@ -370,7 +419,7 @@ def build_node_query(node: str, current_only: bool = True) -> str:
     predicate, attribute or observed property URI) and ``value``.
     """
     _check_node(node)
-    reach = NODES[node].format(node="?node") if node != "tower" else ""
+    reach = NODES[node].reach("?node")
     node_var = "?node" if node != "tower" else "?tower"
     structural = ", ".join(f"<{p}>" for p in STRUCTURAL)
     entry = {"node": node_var, "key": "?key", "value": "?value", "tmp": "?tmp"}
@@ -503,6 +552,65 @@ def get_node_entries(
         for tower, values in _pivot(named).items()
     }
     return _key_by_site(towers, format_site_names, sites)
+
+
+def build_links_query(current_only: bool = False) -> str:
+    """Return the query for every link out of and into the flux towers."""
+    return (
+        f"{PREFIXES}\n"
+        "SELECT ?direction ?link (COUNT(DISTINCT ?tower) AS ?n_towers) "
+        "(SAMPLE(?other) AS ?example) (SAMPLE(?type) AS ?target_type) WHERE {\n"
+        f"  {_towers_clause(current_only)}\n"
+        '  { ?tower ?link ?other . FILTER(isIRI(?other)) BIND("out" AS ?direction) }\n'
+        '  UNION { ?other ?link ?tower . BIND("in" AS ?direction) }\n'
+        "  OPTIONAL { ?other a ?type }\n"
+        "} GROUP BY ?direction ?link"
+    )
+
+
+def discover_nodes(current_only: bool = False) -> list[dict]:
+    """Return every link into or out of the flux towers, and what each is.
+
+    For finding kinds of node not yet in NODES. One dict per link:
+    ``direction`` (out: tower link node; in: node link tower), ``link``,
+    ``n_towers``, an ``example`` node, its ``target_type`` (one of its
+    rdf:types) and ``catalogued``: ``node:<name>`` for a NODES link,
+    ``field:<name>`` for a catalogued field whose value is a URI (a person,
+    an organisation), ``entries`` for the attribute/observation plumbing,
+    ``type`` for the tower's own classes, or None: a link nothing here
+    reads yet.
+    """
+    links = {
+        (("in" if spec.inbound else "out"), spec.link): f"node:{name}"
+        for name, spec in NODES.items()
+        if spec.link
+    }
+    links |= {
+        ("out", spec.uri): f"field:{name}"
+        for name, spec in FIELDS.items()
+        if spec.node == "tower" and spec.kind == "predicate"
+    }
+    links |= {
+        ("out", f"{TERN}hasAttribute"): "entries",
+        ("out", f"{TERN}hasObservation"): "entries",
+        ("out", "http://www.w3.org/ns/ssn/hasProperty"): "entries",
+        ("in", f"{TERN}isAttributeOf"): "entries",
+        ("out", "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"): "type",
+        ("out", f"{TERN}platformType"): "type",
+    }
+    rows = run_sparql(build_links_query(current_only))
+    out = [
+        {
+            "direction": row["direction"],
+            "link": row["link"],
+            "n_towers": int(row["n_towers"]),
+            "example": row.get("example"),
+            "target_type": row.get("target_type"),
+            "catalogued": links.get((row["direction"], row["link"])),
+        }
+        for row in rows
+    ]
+    return sorted(out, key=lambda r: (r["catalogued"] is not None, -r["n_towers"]))
 
 
 def list_node_entries(node: str, current_only: bool = False) -> list[dict]:
