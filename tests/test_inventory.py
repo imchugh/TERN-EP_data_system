@@ -10,7 +10,6 @@ from pydantic import ValidationError
 from facts import config_loader, paths
 from facts.inventory import DatasetEntry, load_inventory
 from services.metadata.site_registry import SITE_ALIASES
-from tasks.transfer_tasks import REMOTE_COLLECTED_SITES
 
 RAW = Path("/store/Raw_data")
 RAW_TLS = Path("/store/Raw_data_TLS")
@@ -74,15 +73,6 @@ class InventoryConsistencyTestCase(unittest.TestCase):
             if row[col] == "TRUE" and not self.inv.has(row["Site"], TASK_DATASET[col])
         ]
         self.assertEqual(bad, [])
-
-    def test_remote_collected_sites_are_operator_uploads(self):
-        uploads = {
-            site
-            for site in self.inv.sites()
-            if self.inv.datasets(site).get("flux_slow")
-            and self.inv.datasets(site)["flux_slow"].route == "operator_upload"
-        }
-        self.assertEqual(uploads, set(REMOTE_COLLECTED_SITES))
 
     @unittest.skipUnless(RAW.is_dir(), "no raw-data store on this machine")
     def test_every_raw_data_folder_is_inventoried(self):

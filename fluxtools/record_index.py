@@ -18,7 +18,7 @@ a day of 10 Hz data, where a full decode takes ~2 GB.
 
 No fluxcore import: this is generic raw-file tooling (see fluxtools in
 CLAUDE.md); tests check it agrees with fluxcore's loader and with
-infrastructure.tob_codec on real files.
+logistics.tob_codec on real files.
 """
 
 import hashlib

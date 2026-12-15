@@ -9,7 +9,7 @@ import unittest
 
 import pandas as pd
 
-from infrastructure import tob_codec as tob
+from logistics import tob_codec as tob
 
 FREQ_HZ = 10
 INTERVAL = 30

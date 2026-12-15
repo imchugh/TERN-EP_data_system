@@ -121,7 +121,7 @@ class TestPushSiteTasks(unittest.TestCase):
         # Local dir is the FLUXNET-coded SFTP account; remote uses the
         # (aliased) pipeline site name.
         meta = MagicMock(fluxnet_id="AU-ASM")
-        with patch.object(tt.SITE_REGISTRY, "get_metadata", return_value=meta):
+        with patch("logistics.transfers.sites.site_metadata", return_value=meta):
             tt.push_tls_raw("AliceSpringsMulga")
         mock_transfer.assert_called_once_with(
             src=Path("/store/Raw_data_TLS/AU_ASM/TLS"),
@@ -133,7 +133,7 @@ class TestPushSiteTasks(unittest.TestCase):
     @patch(PATCH)
     def test_push_tls_raw_rejects_site_without_fluxnet_id(self, mock_transfer):
         meta = MagicMock(fluxnet_id=None)
-        with patch.object(tt.SITE_REGISTRY, "get_metadata", return_value=meta):
+        with patch("logistics.transfers.sites.site_metadata", return_value=meta):
             with self.assertRaises(ValueError):
                 tt.push_tls_raw(SITE)
         mock_transfer.assert_not_called()
@@ -216,8 +216,8 @@ class TestRemoteAlias(unittest.TestCase):
     """Remote paths for aliased sites should use the alias; local paths should not."""
 
     @patch(PATCH)
-    @patch.object(tt, "REMOTE_COLLECTED_SITES", {"AliceSpringsMulga"})
-    def test_pull_slow_flux_aliased_site(self, mock_transfer):
+    @patch("logistics.transfers._remote_is_original", return_value=True)
+    def test_pull_slow_flux_aliased_site(self, _remote, mock_transfer):
         tt.pull_slow_flux("AliceSpringsMulga")
         mock_transfer.assert_called_once_with(
             src="uqrdm:TERNEP-Q5937/Sites/AliceMulga/Data/Flux/Raw/Slow",

@@ -33,6 +33,7 @@ LOCAL_TOPS = {
     "facts",
     "fluxtools",
     "infrastructure",
+    "logistics",
     "ops",
     "orchestration",
     "oversight",
@@ -75,6 +76,10 @@ MOVED = {
     "tools.network_gaps_report": "oversight.network_gaps_report",
     "tools.network_health_matrix": "oversight.network_health_matrix",
     "tools.network_state_common": "oversight.network_state_common",
+    # 2026-12-15, step 6
+    "infrastructure.read_cs_files": "logistics.read_cs_files",
+    "infrastructure.tob_codec": "logistics.tob_codec",
+    "services.network.tob_file_processor": "logistics.tob_file_processor",
 }
 
 # Top-level folders with Python files that are not part of the system.
@@ -98,9 +103,7 @@ SUBSYSTEMS = {
     "tools.refresh_facts_cache": "facts",
     "tools.site_connections": "facts",
     # logistics: data IO and device management
-    "infrastructure.read_cs_files": "logistics",
-    "infrastructure.tob_codec": "logistics",
-    "services.network.tob_file_processor": "logistics",
+    "logistics": "logistics",
     # oversight: read-only checks and the reports built from them
     "oversight": "oversight",
     # orchestration: scheduling, wiring and the TERN adapter
@@ -250,7 +253,7 @@ class SubsystemBoundaryTestCase(unittest.TestCase):
             "def f():\n"
             "    from services.metadata import site_registry\n"
             "from fluxcore import build_L1_zarr, SiteContext\n"
-            "from infrastructure import tob_codec\n"
+            "from logistics import tob_codec\n"
             "from facts import paths\n"
             "import fluxtools.file_io\n"
         )
@@ -259,7 +262,7 @@ class SubsystemBoundaryTestCase(unittest.TestCase):
             sorted(t for _, t, _ in found),
             [
                 "fluxcore:build_L1_zarr",
-                "infrastructure.tob_codec",
+                "logistics.tob_codec",
                 "services.metadata.site_registry",
             ],
         )

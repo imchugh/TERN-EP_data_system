@@ -153,7 +153,7 @@ class Tob3TestCase(unittest.TestCase):
 
     def test_decoder_agrees_with_the_index(self):
         # infrastructure/read_cs_files reads the same frames, values aligned.
-        from infrastructure import read_cs_files as rcf
+        from logistics import read_cs_files as rcf
 
         _tob3(self.path, MINOR_FRAMES)
         idx = ri.index_tob3_file(self.path)
@@ -243,7 +243,7 @@ class RealFileAgreementTestCase(unittest.TestCase):
 
     def test_tob3_matches_the_decoder(self):
         # A day whose first two frames hold minor frames (CR1000X).
-        from infrastructure import tob_codec
+        from logistics import tob_codec
 
         f = STORE / (
             "HowardSprings/Flux/Fast/TOB3/2025_09/TOB3_HowardSprings_100ms_2025_09_06.dat"
