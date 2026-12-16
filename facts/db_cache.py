@@ -57,6 +57,11 @@ SITE_METADATA_FIELDS = (
     "soil",
     "tower_height",
     "vegetation",
+    "soil_bulk_density",
+    "soil_organic_matter",
+    "sonic_irga_horizontal_separation",
+    "sonic_irga_separation_azimuth",
+    "sonic_irga_vertical_separation",
 )
 
 # Site metadata fields that hold numbers. The endpoint returns them as text,
@@ -70,6 +75,11 @@ NUMERIC_FIELDS = (
     "freq_hz",
     "canopy_height",
     "tower_height",
+    "soil_bulk_density",
+    "soil_organic_matter",
+    "sonic_irga_horizontal_separation",
+    "sonic_irga_separation_azimuth",
+    "sonic_irga_vertical_separation",
 )
 
 

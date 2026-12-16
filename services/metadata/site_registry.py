@@ -21,6 +21,7 @@ from facts.sites import (  # noqa: F401 (re-exported)
     LEGACY_SITE_CONFIG_DIR,
     SITE_CONFIG_DIR,
 )
+from services.metadata import site_facts
 from services.metadata.runtime_config_loader import load_runtime_config
 
 
@@ -123,6 +124,10 @@ class SiteRegistry:
                 Use for one-off rebuilds of L1 output under an earlier
                 generation of instruments/variables/files.
 
+        The operational config carries the site's current sonic-to-IRGA
+        separation from the site metadata (``site_facts``); a legacy snapshot
+        doesn't, since the database knows only the current installation.
+
         Results are cached by (site, legacy) for the lifetime of this
         registry instance — subsequent calls return the same object without
         re-parsing the config file.
@@ -130,8 +135,16 @@ class SiteRegistry:
         cache_key = (site, legacy)
         if cache_key not in self._runtime_config_cache:
             config_path = self.get_config_path(site=site, legacy=legacy)
-            self._runtime_config_cache[cache_key] = load_runtime_config(config_path)
+            self._runtime_config_cache[cache_key] = load_runtime_config(
+                config_path, irga_separation=self._irga_separation(site, legacy)
+            )
         return self._runtime_config_cache[cache_key]
+
+    def _irga_separation(self, site: str, legacy: bool):
+        if legacy:
+            return None
+        metadata = self.get_all_metadata().get(site)
+        return None if metadata is None else site_facts.site_irga_separation(metadata)
 
     def get_context(self, site: str, legacy: bool = False) -> SiteContext:
         """Assemble the combined site context object.
@@ -142,10 +155,12 @@ class SiteRegistry:
                 config snapshot instead of its operational config. Site
                 metadata (location, tower height, etc.) is unaffected and
                 always comes from the standard metadata source.
+
+        The metadata is in fluxcore's terms (``site_facts.processing_metadata``).
         """
         return SiteContext(
             runtime_config=self.get_runtime_config(site, legacy=legacy),
-            metadata=self.get_metadata(site),
+            metadata=site_facts.processing_metadata(self.get_metadata(site)),
         )
 
 

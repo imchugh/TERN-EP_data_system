@@ -6,4 +6,4 @@ instrument_vocab:
 site_metadata:
   file: site_metadata.yml
   source: TERN knowledge graph, SPARQL (knowledge_graph_core)
-  refreshed_at: '2026-12-14T23:01:08.774682+00:00'
+  refreshed_at: '2026-12-16T00:20:24.458675+00:00'

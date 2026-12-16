@@ -22,6 +22,7 @@ from pathlib import Path
 from fluxcore import (
     SiteConfig,
     SiteRuntimeConfig,
+    SonicIrgaSeparation,
     build_runtime_config,
     validate_L1_config_structure,
 )
@@ -92,7 +93,9 @@ def _validate_instrument_names(
     return instrument_uris
 
 
-def load_runtime_config(file_path: Path) -> SiteRuntimeConfig:
+def load_runtime_config(
+    file_path: Path, irga_separation: SonicIrgaSeparation | None = None
+) -> SiteRuntimeConfig:
     """Assemble a SiteRuntimeConfig from a site YAML config file.
 
     Four phases:
@@ -106,6 +109,9 @@ def load_runtime_config(file_path: Path) -> SiteRuntimeConfig:
 
     Args:
         file_path: absolute path to the site config YAML.
+        irga_separation: the site's current sonic-to-IRGA separation, in
+            fluxcore's form (``site_facts.site_irga_separation``; supplied by
+            ``SiteRegistry``). None: L3 uses its defaults.
 
     Returns:
         Immutable SiteRuntimeConfig.
@@ -124,4 +130,5 @@ def load_runtime_config(file_path: Path) -> SiteRuntimeConfig:
         input_patch_path=paths.get_local_stream_path(
             resource="raw_data", stream="flux_slow_patch", site=site
         ),
+        irga_separation=irga_separation,
     )

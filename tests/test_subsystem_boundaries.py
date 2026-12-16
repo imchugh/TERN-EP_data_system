@@ -112,6 +112,7 @@ SUBSYSTEMS = {
     "services.metadata.L2_config_loader": "orchestration",
     "services.metadata.L3_config_loader": "orchestration",
     "services.metadata.runtime_config_loader": "orchestration",
+    "services.metadata.site_facts": "orchestration",  # TERN facts -> fluxcore terms
     "services.metadata.site_registry": "orchestration",  # the processing view
     "tasks": "orchestration",
     "tools.draft_L3_met_series": "orchestration",  # one-off config drafting

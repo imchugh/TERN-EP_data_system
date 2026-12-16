@@ -17,6 +17,8 @@ AliceSpringsMulga:
     C3 understorey grass: perennial Thyridolepsis mitchelliana (Window mulga-grass);
     vegetation4: C4 understorey grasses: perennial Eragrostis eriopoda (Naked woolybutt)
     and annual Eriachne pulchella ssp pulchella (Pretty wanderrie).'
+  soil_bulk_density: '1670.0'
+  soil_organic_matter: '1.1'
   site_name: AliceSpringsMulga
   dsa_label: Alice Springs Mulga Flux Station
   time_zone: Australia/Darwin
@@ -34,6 +36,11 @@ AlpinePeatland:
   soil: organosol; peat
   tower_height: '2.6'
   vegetation: Alpine Sphagnum Bog, also known as closed wet heath
+  soil_bulk_density: '300.0'
+  soil_organic_matter: '74.0'
+  sonic_irga_horizontal_separation: '0.0'
+  sonic_irga_separation_azimuth: '0.0'
+  sonic_irga_vertical_separation: '0.0'
   site_name: AlpinePeatland
   dsa_label: Alpine Peatland Flux Station
   time_zone: Australia/Melbourne
@@ -61,6 +68,11 @@ Boolcoomatta:
   soil: Calcarosol
   tower_height: '7.0'
   vegetation: Saltbush plain / chenopod shrubland
+  soil_bulk_density: '1600.0'
+  soil_organic_matter: '0.7'
+  sonic_irga_horizontal_separation: '0.0'
+  sonic_irga_separation_azimuth: '180.0'
+  sonic_irga_vertical_separation: '0.0'
   site_name: Boolcoomatta
   dsa_label: Boolcoomatta Flux Station
   time_zone: Australia/Adelaide
@@ -81,6 +93,8 @@ Boyagin:
     drummondii, E. accedens and Santalum murrayanum over tall kwongan (mixed shurbland)
     with Banksia nobilis subsp. nobilis, Adenanthos cygnorum subsp. cygnorum and sedge
     Lepidosperma leptostachyum.
+  soil_bulk_density: '1320.0'
+  soil_organic_matter: '2.84'
   site_name: Boyagin
   dsa_label: Boyagin Flux Station
   time_zone: Australia/Perth
@@ -99,6 +113,11 @@ Calperum:
     matter, loose consistence; pH 6
   tower_height: '20.0'
   vegetation: Mallee
+  soil_bulk_density: '1600.0'
+  soil_organic_matter: '0.01'
+  sonic_irga_horizontal_separation: '0.24413'
+  sonic_irga_separation_azimuth: '55.008'
+  sonic_irga_vertical_separation: '0.0'
   site_name: Calperum
   dsa_label: Calperum Chowilla Flux Station
   time_zone: Australia/Adelaide
@@ -116,6 +135,7 @@ CowBay:
   soil: Acidic, Red Dermosol
   tower_height: '23.0'
   vegetation: lowland complex mesophyll vine forest (type 1a)
+  soil_organic_matter: '2.62'
   site_name: CowBay
   dsa_label: Cow Bay Flux Station
   time_zone: Australia/Brisbane
@@ -136,6 +156,8 @@ CumberlandPlain:
     and E. molucanna. Mid-storey and more mesic areas are dominated by Melaleuca decora.
     Understorey is dominated by Bursaria spinosa. The eucalpyts experience substantial
     mistletoe infection when water is not limiting
+  soil_bulk_density: '1360.0'
+  soil_organic_matter: '5.25'
   site_name: CumberlandPlain
   dsa_label: Cumberland Plain Flux Station
   time_zone: Australia/Sydney
@@ -170,6 +192,9 @@ Dookie1:
   soil: Sodosol
   tower_height: '3.0'
   vegetation: Crop
+  sonic_irga_horizontal_separation: '0.0'
+  sonic_irga_separation_azimuth: '228.0'
+  sonic_irga_vertical_separation: '0.0'
   site_name: Dookie1
   dsa_label: Dookie1 Flux Station
   time_zone: Australia/Melbourne
@@ -187,6 +212,9 @@ Dookie2:
   soil: Sodosol
   tower_height: '3.0'
   vegetation: Crop
+  sonic_irga_horizontal_separation: '0.0'
+  sonic_irga_separation_azimuth: '219.0'
+  sonic_irga_vertical_separation: '0.0'
   site_name: Dookie2
   dsa_label: Dookie2 Flux Station
   time_zone: Australia/Melbourne
@@ -203,6 +231,9 @@ Dookie3:
   soil: Sodosol
   tower_height: '3.0'
   vegetation: Crop
+  sonic_irga_horizontal_separation: '0.0'
+  sonic_irga_separation_azimuth: '206.0'
+  sonic_irga_vertical_separation: '0.0'
   site_name: Dookie3
   dsa_label: Dookie3 Flux Station
   time_zone: Australia/Melbourne
@@ -277,6 +308,11 @@ Gingin:
     on the site cover a broad range of types and families, a small sample of species
     observed include: Eremaea pauciflora (Myrtaceae), Caladenia flava (Orchidaceae),
     Hibbertia hypericoides (Dilleniaceae), and Macrozamia fraseri (Zamiaceae).'
+  soil_bulk_density: '1367.0'
+  soil_organic_matter: '0.23'
+  sonic_irga_horizontal_separation: '0.21'
+  sonic_irga_separation_azimuth: '25.0'
+  sonic_irga_vertical_separation: '0.0'
   site_name: Gingin
   dsa_label: Gingin Flux Station
   time_zone: Australia/Perth
@@ -294,6 +330,11 @@ GreatWesternWoodlands:
   soil: heavy gravelly red clay
   tower_height: '36.0'
   vegetation: sparse eucalypt woodland
+  soil_bulk_density: '1500.0'
+  soil_organic_matter: '0.005'
+  sonic_irga_horizontal_separation: '0.14'
+  sonic_irga_separation_azimuth: '25.0'
+  sonic_irga_vertical_separation: '0.0'
   site_name: GreatWesternWoodlands
   dsa_label: Great Western Woodlands Flux Station
   time_zone: Australia/Perth
@@ -372,6 +413,10 @@ MyallValeA:
   soil: vertosol
   tower_height: '3.2'
   vegetation: none, cotton, wheat
+  soil_bulk_density: '1405.0'
+  sonic_irga_horizontal_separation: '0.0'
+  sonic_irga_separation_azimuth: '0.0'
+  sonic_irga_vertical_separation: '0.0'
   site_name: MyallValeA
   dsa_label: Myall Vale A Flux Station
   time_zone: Australia/Sydney
@@ -389,6 +434,10 @@ MyallValeB:
   soil: vertosol
   tower_height: '3.2'
   vegetation: none, cotton, wheat
+  soil_bulk_density: '1224.0'
+  sonic_irga_horizontal_separation: '0.0'
+  sonic_irga_separation_azimuth: '0.0'
+  sonic_irga_vertical_separation: '0.0'
   site_name: MyallValeB
   dsa_label: Myall Vale B Flux Station
   time_zone: Australia/Sydney
@@ -416,6 +465,8 @@ Ridgefield:
   soil: Lateritic gravels and colluvial sands
   tower_height: '5.0'
   vegetation: Mixed farming, see site history for more information
+  soil_bulk_density: '690.0'
+  soil_organic_matter: '2.2'
   site_name: Ridgefield
   dsa_label: Ridgefield Flux Station
   time_zone: Australia/Perth
@@ -433,6 +484,8 @@ RobsonCreek:
   soil: Acidic, Dystrophic, Brown Dermosol
   tower_height: '40.0'
   vegetation: Regional Ecosystem (RE) 7.3.36a, complex mesophyll vine forest
+  soil_bulk_density: '1171.0'
+  soil_organic_matter: '2.3'
   site_name: RobsonCreek
   dsa_label: Robson Creek Flux Station
   time_zone: Australia/Brisbane
@@ -476,6 +529,11 @@ SilverPlains:
   soil: Organosol
   tower_height: '2.5'
   vegetation: Grass
+  soil_bulk_density: '270.0'
+  soil_organic_matter: '70.0'
+  sonic_irga_horizontal_separation: '0.04066'
+  sonic_irga_separation_azimuth: '270.0'
+  sonic_irga_vertical_separation: '0.02905'
   site_name: SilverPlains
   dsa_label: Silver Plain Flux Station
   time_zone: Australia/Hobart
@@ -503,6 +561,11 @@ SnowGum:
     \ graminifolium, Viola betonicifolia subsp. betonicifolia, Wahlenbergia stricta\
     \ subsp. stricta.\n Grass: Elymus scaber var. scaber, Poa induta, P. labillardieri,\
     \ P. sieberiana var. sieberiana, Themeda australis (TBC)"
+  soil_bulk_density: '207.0'
+  soil_organic_matter: '70.0'
+  sonic_irga_horizontal_separation: '0.1502'
+  sonic_irga_separation_azimuth: '0.0'
+  sonic_irga_vertical_separation: '-0.03218'
   site_name: SnowGum
   dsa_label: Aqueduct Snow Gum Flux Station
   time_zone: Australia/Sydney
@@ -543,6 +606,7 @@ TiTreeEast:
     C3 understorey grass: perennial Thyridolepsis mitchelliana (Window mulga-grass);
     vegetation4: C4 understorey grasses: perennial Eragrostis eriopoda (Naked woolybutt)
     and annual Eriachne pulchella ssp pulchella (Pretty wanderrie).'
+  soil_organic_matter: '1.1'
   site_name: TiTreeEast
   dsa_label: Ti Tree East Flux Station
   time_zone: Australia/Darwin
@@ -560,6 +624,9 @@ Tumbarumba:
   soil: Alfisol
   tower_height: '70.0'
   vegetation: wet sclerophyll forest
+  sonic_irga_horizontal_separation: '0.232'
+  sonic_irga_separation_azimuth: '315.0'
+  sonic_irga_vertical_separation: '0.0'
   site_name: Tumbarumba
   dsa_label: Tumbarumba Flux Station 2
   time_zone: Australia/Sydney
@@ -577,6 +644,9 @@ Warra:
   soil: Kurosolic Redoxic Hydrosol
   tower_height: '80.0'
   vegetation: Eucalyptus obliqua tall forest
+  sonic_irga_horizontal_separation: '0.0156'
+  sonic_irga_separation_azimuth: '270.0'
+  sonic_irga_vertical_separation: '0.0'
   site_name: Warra
   dsa_label: Warra Flux Station
   time_zone: Australia/Hobart
@@ -601,6 +671,11 @@ Wedgetail:
     \ traversii, Gonocarpus sp., Leptinella filicula, Oreomyrrhis eripoda, Leptorynchos\
     \ squamatus, Brachyscome sp., Ranunculus sp., Leontodon saxatilis, Taraxacum officinale\n\
     \  Rushes: Juncus sp., Luzula\n  Cord rushes: Empodisma minus, Baloskion australe."
+  soil_bulk_density: '270.0'
+  soil_organic_matter: '70.0'
+  sonic_irga_horizontal_separation: '0.04066'
+  sonic_irga_separation_azimuth: '270.0'
+  sonic_irga_vertical_separation: '0.02905'
   site_name: Wedgetail
   dsa_label: Wedgetail Flux Station
   time_zone: Australia/Hobart
@@ -631,6 +706,9 @@ Whroo:
   soil: Chromosol
   tower_height: '36.0'
   vegetation: Dry sclerophyll woodland
+  sonic_irga_horizontal_separation: '0.0'
+  sonic_irga_separation_azimuth: '270.0'
+  sonic_irga_vertical_separation: '0.0'
   site_name: Whroo
   dsa_label: Whroo Flux Station
   time_zone: Australia/Melbourne
@@ -648,6 +726,9 @@ WombatForest:
   soil: silt-clay/clay
   tower_height: '41.0'
   vegetation: dry sclerophyll eucalypt forest
+  sonic_irga_horizontal_separation: '0.19'
+  sonic_irga_separation_azimuth: '195.0'
+  sonic_irga_vertical_separation: '0.0'
   site_name: WombatForest
   dsa_label: Wombat Forest Flux Station 2
   time_zone: Australia/Melbourne
@@ -681,6 +762,11 @@ YarramundiControl:
   canopy_height: '0.5'
   tower_height: '2.0'
   vegetation: pasture, unirrigated
+  soil_bulk_density: '1640.0'
+  soil_organic_matter: '0.95'
+  sonic_irga_horizontal_separation: '0.32'
+  sonic_irga_separation_azimuth: '32.0'
+  sonic_irga_vertical_separation: '0.0'
   site_name: YarramundiControl
   dsa_label: Yarramundi Control Flux Station
   time_zone: Australia/Sydney
@@ -698,6 +784,11 @@ YarramundiIrrigation:
   soil: Sandy, weakly developed
   tower_height: '2.0'
   vegetation: pasture, irrigated
+  soil_bulk_density: '1560.0'
+  soil_organic_matter: '1.8'
+  sonic_irga_horizontal_separation: '0.31'
+  sonic_irga_separation_azimuth: '27.0'
+  sonic_irga_vertical_separation: '0.0'
   site_name: YarramundiIrrigation
   dsa_label: Yarramundi Irrigation Flux Station
   time_zone: Australia/Sydney
