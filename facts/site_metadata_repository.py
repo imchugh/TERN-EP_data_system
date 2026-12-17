@@ -554,6 +554,43 @@ def get_node_entries(
     return _key_by_site(towers, format_site_names, sites)
 
 
+def get_site(
+    site: str, all_entries: bool = False, current_only: bool = True
+) -> dict[str, dict]:
+    """Return everything the graph holds for one site (EP site name).
+
+    Args:
+        site: the EP site name (e.g. ``Calperum``).
+        all_entries: False returns every catalogued field (``get_fields``
+            over all of FIELDS) as ``{field: value}``. True returns every
+            entry on every node, uncatalogued ones too (``get_node_entries``),
+            as ``{node: {entry: value}}``: grouped by node, because an
+            uncatalogued entry's name can repeat across nodes.
+        current_only: False to find a decommissioned site.
+
+    Raises:
+        KeyError: the graph has no such site (or it is decommissioned and
+            ``current_only`` is True).
+    """
+    if all_entries:
+        result = {
+            node: get_node_entries(node, sites=[site], current_only=current_only)
+            for node in NODES
+        }
+        if not any(site in entries for entries in result.values()):
+            raise KeyError(_no_site_message(site, current_only))
+        return {node: entries.get(site, {}) for node, entries in result.items()}
+    fields = get_fields(list(FIELDS), sites=[site], current_only=current_only)
+    if site not in fields:
+        raise KeyError(_no_site_message(site, current_only))
+    return fields[site]
+
+
+def _no_site_message(site: str, current_only: bool) -> str:
+    hint = " (decommissioned? pass current_only=False)" if current_only else ""
+    return f"No flux tower for site {site!r} in the graph{hint}"
+
+
 def build_links_query(current_only: bool = False) -> str:
     """Return the query for every link out of and into the flux towers."""
     return (

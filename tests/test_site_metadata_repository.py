@@ -141,5 +141,41 @@ class GetFieldsTestCase(unittest.TestCase):
             )
 
 
+class GetSiteTestCase(unittest.TestCase):
+    def test_catalogued_fields_for_one_site(self):
+        result = rows(
+            (T1, "label", "Gingin Flux Station"),
+            (T1, "latitude", "-31.4"),
+            (T2, "label", "Whroo Flux Station"),
+            (T2, "latitude", "-36.7"),
+        )
+        with mock.patch.object(repo, "run_sparql", return_value=result) as run:
+            self.assertEqual(
+                repo.get_site("Whroo"),
+                {"label": "Whroo Flux Station", "latitude": "-36.7"},
+            )
+        query = run.call_args.args[0]
+        self.assertIn("flux_measurement_height", query)  # every field asked for
+
+    def test_all_entries_grouped_by_node(self):
+        def entries(node, sites, current_only):
+            return {"Whroo": {"x": node}} if node in ("tower", "sensor") else {}
+
+        with mock.patch.object(repo, "get_node_entries", side_effect=entries):
+            result = repo.get_site("Whroo", all_entries=True)
+        self.assertEqual(list(result), list(repo.NODES))
+        self.assertEqual(result["sensor"], {"x": "sensor"})
+        self.assertEqual(result["site"], {})
+
+    def test_unknown_site_is_an_error(self):
+        result = rows((T1, "label", "Gingin Flux Station"))
+        with mock.patch.object(repo, "run_sparql", return_value=result):
+            with self.assertRaisesRegex(KeyError, "current_only=False"):
+                repo.get_site("Nowhere")
+        with mock.patch.object(repo, "get_node_entries", return_value={}):
+            with self.assertRaises(KeyError):
+                repo.get_site("Nowhere", all_entries=True, current_only=False)
+
+
 if __name__ == "__main__":
     unittest.main()
