@@ -165,7 +165,7 @@ neutron soil-moisture file (`code/shell/send_cosmoz_data.sh` +
 
 ## Known, out-of-scope issues noticed along the way
 
-- [ ] `WombatStateForest` sunrise/sunset comes back blank — RDF graph query
+- [ ] `WombatForest` sunrise/sunset comes back blank — RDF graph query
       returns no `elevation` for this site specifically (looks like a data
       issue in the TERN metadata source, not a pipeline bug).
 - [ ] 10Hz fast-data processing needs attention ("get that processing working

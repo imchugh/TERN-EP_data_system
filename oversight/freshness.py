@@ -37,7 +37,6 @@ import pandas as pd
 from facts import config_loader, credentials, paths
 from facts.devices import NetworkDevices, load_devices
 from facts.inventory import DatasetEntry, Inventory, Route, load_inventory
-from facts.site_aliases import SITE_ALIASES
 from fluxtools import record_index
 from fluxtools.datetime_utils import get_utc_now, get_UTC_offset
 from infrastructure import rclone_transfer
@@ -394,7 +393,7 @@ def _fmt_lag(gap: pd.Timedelta) -> str:
 
 def _site_now(site: str, metadata: dict) -> pd.Timestamp:
     """The site's current standard time (loggers run on standard time)."""
-    entry = metadata.get(SITE_ALIASES.get(site, site)) or {}
+    entry = metadata.get(site) or {}
     offset = get_UTC_offset(entry["time_zone"], offset_as_delta=True)
     return pd.Timestamp(dt.datetime.now(dt.UTC).replace(tzinfo=None) + offset)
 

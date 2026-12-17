@@ -52,7 +52,6 @@ MOVED = {
     "infrastructure.config_loader": "facts.config_loader",
     "infrastructure.credentials": "facts.credentials",
     "infrastructure.paths": "facts.paths",
-    "infrastructure.site_aliases": "facts.site_aliases",
     "ops.devices": "facts.devices",
     "ops.inventory": "facts.inventory",
     "services.metadata.instrument_registry": "facts.instrument_registry",

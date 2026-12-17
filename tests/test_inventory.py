@@ -9,7 +9,6 @@ from pydantic import ValidationError
 
 from facts import config_loader, paths
 from facts.inventory import DatasetEntry, load_inventory
-from services.metadata.site_registry import SITE_ALIASES
 
 RAW = Path("/store/Raw_data")
 RAW_TLS = Path("/store/Raw_data_TLS")
@@ -47,9 +46,7 @@ class InventoryConsistencyTestCase(unittest.TestCase):
             cls.tasks = list(csv.DictReader(fh))
 
     def test_every_site_is_in_site_metadata(self):
-        missing = [
-            s for s in self.inv.sites() if SITE_ALIASES.get(s, s) not in self.meta
-        ]
+        missing = [s for s in self.inv.sites() if s not in self.meta]
         self.assertEqual(missing, [])
 
     def test_every_l1_config_site_has_flux_slow(self):
@@ -87,10 +84,9 @@ class InventoryConsistencyTestCase(unittest.TestCase):
         for meta_site, m in self.meta.items():
             code = (m.get("fluxnet_id") or "").replace("-", "_")
             by_code.setdefault(code, set()).add(meta_site)
-        pipeline = {v: k for k, v in SITE_ALIASES.items()}
         bad = []
         for code_dir in (p for p in RAW_TLS.iterdir() if p.is_dir()):
-            sites = {pipeline.get(s, s) for s in by_code.get(code_dir.name, ())}
+            sites = by_code.get(code_dir.name, set())
             if not any(self.inv.has(s, "tls") for s in sites):
                 bad.append(code_dir.name)
         self.assertEqual(sorted(bad), [])

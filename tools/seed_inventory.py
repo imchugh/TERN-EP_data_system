@@ -21,7 +21,6 @@ import yaml
 from facts import config_loader, paths
 from facts.devices import load_devices
 from facts.inventory import DATASETS, INVENTORY_NAME, Inventory
-from services.metadata.site_registry import SITE_ALIASES
 
 RAW = Path("/store/Raw_data")
 RAW_TLS = Path("/store/Raw_data_TLS")
@@ -195,14 +194,12 @@ def fast_entry(site, dataset, fast_dir, tasks_row):
 def tls_codes(preferred: set[str]) -> dict[str, str]:
     """FLUXNET code (dir form) -> pipeline site name.
 
-    Metadata names go through SITE_ALIASES (WombatForest -> WombatStateForest);
-    where sites share a code, the one in tasks.csv wins.
+    Where sites share a code, the one in tasks.csv wins.
     """
     meta = config_loader.load_config_file_from_name("site_metadata")
-    pipeline_name = {v: k for k, v in SITE_ALIASES.items()}
     codes: dict[str, str] = {}
     for meta_site, m in meta.items():
-        site = pipeline_name.get(meta_site, meta_site)
+        site = meta_site
         code = (m.get("fluxnet_id") or "").replace("-", "_")
         if code and (code not in codes or site in preferred):
             codes[code] = site
@@ -246,7 +243,7 @@ def build() -> dict:
     codes = tls_codes(set(tasks))
     meta = config_loader.load_config_file_from_name("site_metadata")
     for site in tasks:
-        m = meta.get(SITE_ALIASES.get(site, site), {})
+        m = meta.get(site, {})
         if m.get("date_commissioned"):
             COMMISSIONED[site] = dt.date.fromisoformat(str(m["date_commissioned"])[:10])
     inv: dict[str, dict] = {}

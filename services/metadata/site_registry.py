@@ -16,7 +16,6 @@ from pathlib import Path
 from fluxcore import SiteContext, SiteMetadata, SiteRuntimeConfig
 
 from facts import sites
-from facts.site_aliases import SITE_ALIASES  # noqa: F401 (re-exported)
 from facts.sites import (  # noqa: F401 (re-exported)
     LEGACY_SITE_CONFIG_DIR,
     SITE_CONFIG_DIR,
@@ -99,9 +98,7 @@ class SiteRegistry:
             if self._metadata_cache is None:
                 all_tern = self._metadata_loader()
                 self._metadata_cache = {
-                    site: all_tern[sites.metadata_key(site)]
-                    for site in self.names()
-                    if sites.metadata_key(site) in all_tern
+                    site: all_tern[site] for site in self.names() if site in all_tern
                 }
 
         return self._metadata_cache

@@ -82,7 +82,7 @@ Whroo:
   soil_heat_flux: Fg_0.08ma, Fg_0.08mb, Fg_0.08md
   soil_temperature: Ts_0.08ma, Ts_0.08mb, Ts_0.08mc, Ts_0.08md
   soil_moisture: Sws_0.05me, Sws_0.1me, Sws_0.2me, Sws_0.4me, Sws_0.75me, Sws_1me
-WombatStateForest:
+WombatForest:
   soil_heat_flux: Fg_0.13ma, Fg_0.16mb
   soil_temperature: Ts_0.11ma, Ts_0.11mb
   soil_moisture: Sws_0.1ma, Sws_0.2ma, Sws_0.4ma, Sws_0.6ma

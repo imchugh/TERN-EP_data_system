@@ -1,5 +1,12 @@
+# Remote site-folder names that differ from the pipeline site name. Applied
+# to every remote stream with a <site> placeholder (the per-site folders under
+# Sites/ on UQRDM); homogenised_data's remote has no <site>, so its outputs go
+# up under the pipeline name.
 remote_aliases:
   AliceSpringsMulga: AliceMulga
+  # Renamed locally 2026-12-17; the UQRDM Sites/ folder keeps the old name
+  # until the other parties using it are ready to switch.
+  WombatForest: WombatStateForest
 
 configs:
   base_path:

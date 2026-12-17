@@ -20,7 +20,6 @@ from pathlib import Path
 from fluxcore import DEFAULT_FILE_FORMAT, FileFormat, LoggerType, SiteMetadata
 
 from facts import config_loader, paths
-from facts.site_aliases import SITE_ALIASES
 
 
 class UnknownSiteError(KeyError):
@@ -51,11 +50,6 @@ def is_pipeline_site(site: str) -> bool:
     return (SITE_CONFIG_DIR / f"{site}.yml").exists()
 
 
-def metadata_key(site: str) -> str:
-    """Return the key the site metadata cache files a site under."""
-    return SITE_ALIASES.get(site, site)
-
-
 def load_site_metadata_cache() -> dict[str, SiteMetadata]:
     """Read every site in the site metadata cache, keyed as the cache keys them.
 
@@ -81,7 +75,7 @@ def site_metadata(site: str) -> SiteMetadata:
     Raises:
         UnknownSiteError: the site isn't in the site metadata cache.
     """
-    metadata = all_site_metadata().get(metadata_key(site))
+    metadata = all_site_metadata().get(site)
     if metadata is None:
         raise UnknownSiteError(f"No metadata found for site {site}!")
     return metadata

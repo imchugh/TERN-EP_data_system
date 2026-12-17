@@ -861,22 +861,22 @@ Whroo:
     cadence: daily
     max_lag: 2d
     pattern: AU_Whr/TLS/*/data/*.gz
-WombatStateForest:
+WombatForest:
   flux_slow:
     route: loggernet_pull
     canonical: local
     start: 2024-05-08
     end: null
     files:
-    - WombatStateForest_EC_CPIStatus
-    - WombatStateForest_EC_Status
-    - WombatStateForest_EC_TERNflux
-    - WombatStateForest_EC_diagnostic
-    - WombatStateForest_soil_Soil
+    - WombatForest_EC_CPIStatus
+    - WombatForest_EC_Status
+    - WombatForest_EC_TERNflux
+    - WombatForest_EC_diagnostic
+    - WombatForest_soil_Soil
     audit:
-    - WombatStateForest_EC_TERNflux
-    - WombatStateForest_EC_diagnostic
-    - WombatStateForest_soil_Soil
+    - WombatForest_EC_TERNflux
+    - WombatForest_EC_diagnostic
+    - WombatForest_soil_Soil
     cadence: 30min
     max_lag: 2h
     logger: ec

@@ -15,7 +15,6 @@ repo's ``configs/``. This package is the code that reads them:
 - ``paths``: where each stream lives (``configs/paths.yml``)
 - ``credentials``: logins and keys (the secrets file outside every repo)
 - ``config_loader``: loads a ``configs/`` file by name
-- ``site_aliases``: the temporary WombatStateForest directory alias
 - ``db_cache``: the local caches of TERN's database facts (site metadata,
   instrument vocabulary) and their refresh, the only code that queries the
   databases (through ``site_metadata_repository``)
