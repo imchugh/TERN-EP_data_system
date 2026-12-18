@@ -147,7 +147,7 @@ def _resolve_task(task: str, site: str | None) -> tuple[Callable, str]:
 def _setup_logger(task: str) -> None:
 
     log_path = (
-        paths.get_local_stream_path(resource="logs", stream="network_logs")
+        paths.get_local_stream_path(resource="logs", stream="task_logs")
         / f"{task}.jsonl"
     )
     configure_logger_json(log_path=log_path)

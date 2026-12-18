@@ -2,7 +2,7 @@
 """Build a site x task status heatmap from task-run JSONL logs.
 
 Reads the `task_site_result` records that `tasks.tasks` writes to the
-per-task JSONL logs under the `logs`/`network_logs` stream, cross-references
+per-task JSONL logs under the `logs`/`task_logs` stream, cross-references
 `configs/tasks.csv` (via `tasks.tasks.mngr`) to distinguish "not enabled for
 this site" from "enabled but no recent run", and renders a self-contained
 HTML heatmap: one row per site, one column per task, colour-coded by the
@@ -486,7 +486,7 @@ def main() -> None:
         for task in tasks
     }
 
-    log_dir = paths.get_local_stream_path(resource="logs", stream="network_logs")
+    log_dir = paths.get_local_stream_path(resource="logs", stream="task_logs")
     matrix, skipped = build_matrix(log_dir, sites, tasks, enabled, args.days)
 
     generated_at = datetime.now(UTC)
